@@ -1,0 +1,1 @@
+# Double hackathon for [Codegeist](https://codegeist2026.devpost.com/) and [Fireworks](https://ultra-fast-buildathon.fireworks.ai/)
