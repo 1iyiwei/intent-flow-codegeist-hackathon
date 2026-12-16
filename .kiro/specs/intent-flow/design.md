@@ -98,6 +98,25 @@ sequenceDiagram
 
 ## Components and Interfaces
 
+### Consent Manager
+
+Owns the `Consent_Record` lifecycle. Every other component reads consent through it, so the gating rule lives in one place.
+
+```typescript
+interface ConsentRecord {
+  userAccountId: string;
+  status: 'opt_in' | 'opt_out';
+  updatedAt: string;       // ISO 8601
+}
+
+function getConsent(userAccountId: string): Promise<ConsentRecord | null>;
+function isOptedIn(userAccountId: string): Promise<boolean>;     // false when no record exists
+function optIn(userAccountId: string): Promise<ConsentRecord>;   // Requirement 1.3
+function optOut(userAccountId: string): Promise<ConsentRecord>;  // Requirement 1.4
+```
+
+`optOut` writes the opt-out record first, then deletes the user's `events:{userAccountId}` list and every `hypothesis:{userAccountId}:*` key, and finishes within 5 seconds (Requirement 1.4). It touches no other user's keys. `Applied_Action` records are not deleted, because they describe changes already made in Jira and are keyed by hypothesis, not by user data. The consent prompt text (Requirement 1.2) is a constant in this module, so a change of runtime inference provider changes one string.
+
 ### Event Capture
 
 Subscribes to Forge product event triggers (`avi:jira:updated:issue`, `avi:jira:commented:issue`, `avi:jira:transitioned:issue`, `avi:confluence:updated:page`). For each trigger payload:
@@ -205,6 +224,20 @@ function validateFireworksResponse(raw: unknown, window: ActivityEvent[]): Inten
 function categorizeFailure(status: number | 'timeout' | 'network_error'): 'timeout' | 'rate_limit' | 'server_error';
 ```
 
+The model call goes through a small provider seam so the rest of the engine does not depend on how the model is reached:
+
+```typescript
+interface InferenceProvider {
+  complete(prompt: PromptPayload, opts: { timeoutMs: number }): Promise<ProviderOutcome>;
+}
+
+type ProviderOutcome =
+  | { ok: true; body: unknown; durationMs: number }
+  | { ok: false; failure: 'timeout' | 'network_error' | number };   // number = HTTP status
+```
+
+`FireworksProvider` is the only implementation the requirements call for. A `RecordedProvider` that replays saved model outputs is a fallback for the demo if Runtime_Inference turns out to cost money. It is not enabled by default, and a response it serves must be labeled as recorded in the panel, so its latency figure is never presented as a live Fireworks measurement. Adopting any provider other than Fireworks requires a requirements change first (Requirements 5, 6, 12).
+
 Fireworks is called through Forge `fetch` with a 5 second timeout (Requirement 5.5). The request is a single chat-completions call asking for a structured JSON response (`response_format: json_schema` or equivalent). `validateFireworksResponse` checks: confidence in `[0.0, 1.0]`, every evidence item's `activityEventRef` resolves to an event in the window passed in, and every suggested action's `type` is one of the three supported types. On failure, the engine retries exactly once; if the retry also fails validation, it returns `{ kind: 'error', category: 'validation_failed' }`.
 
 Requirement 5.4 requires an error result when the retry also fails validation, without assigning it to one of the three named failure categories from 5.5 (timeout, rate limit, server error). The design adds `validation_failed` as a fourth category value so the Issue_Panel still has a concrete string to render, consistent with Requirement 7.6 ("display the failure category").
@@ -284,16 +317,10 @@ All records live in Forge `key-value` storage (`Activity_Store`), namespaced by 
 
 ```typescript
 // Storage keys (conceptual):
-// consent:{userAccountId}                -> ConsentRecord
+// consent:{userAccountId}                -> ConsentRecord   (defined under Consent Manager)
 // events:{userAccountId}                 -> ActivityEvent[]   (capped at 200, newest last)
 // hypothesis:{userAccountId}:{epicKey}   -> IntentHypothesis (most recent)
 // applied:{hypothesisId}:{actionType}    -> AppliedAction
-
-interface ConsentRecord {
-  userAccountId: string;
-  status: 'opt_in' | 'opt_out';
-  updatedAt: string;
-}
 
 interface AppliedAction {
   userAccountId: string;
