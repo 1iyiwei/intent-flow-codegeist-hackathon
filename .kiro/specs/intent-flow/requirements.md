@@ -2,9 +2,11 @@
 
 ## Introduction
 
-Intent Flow is an Atlassian Forge app that infers a user's implicit, unstated intent from their recent Jira and Confluence actions and proactively suggests next steps. It is one project submitted to two hackathons: the Fireworks Ultra-fast Buildathon (deadline Dec 20, 2026, built with Fireworks Nexus, showcasing low latency) and Atlassian Codegeist 2026 (deadline Dec 22, 2026, Forge app with a Rovo agent, Teamwork Graph and MCP bonus tracks).
+Intent Flow is an Atlassian Forge app that infers a user's implicit, unstated intent from their recent Jira and Confluence actions and proactively suggests next steps. It is one project submitted to two hackathons: the Fireworks Ultra-fast Buildathon (deadline Sunday Dec 20, 2026, 11:59 PM PST, which is Mon Dec 21, 2026, 07:59 UTC; built with Fireworks Nexus, showcasing low latency) and Atlassian Codegeist 2026 (deadline Tue Dec 22, 2026, 12:00 PM PST, Forge app with a Rovo agent, Teamwork Graph and MCP bonus tracks).
 
 The build window is 4 to 6 days, so the scope is a single behavioral loop: detecting that a user is preparing to split a Jira epic or is facing an unacknowledged blocker. Bitbucket handoff and the onboarding copilot are out of scope. Inference combines event-window features with a fast Fireworks LLM that returns an intent, a confidence, evidence and suggested actions. No models are trained. The backend runs entirely on Forge: Forge storage for state and Forge fetch for Fireworks calls under a declared egress permission. Forge Remote is not used. Because a fresh install has no history, the demo relies on seeded and replayed activity.
+
+The Buildathon rules require meaningful use of Fireworks Nexus on the project, and the Nexus CLI does not support Kiro. The specs are therefore authored in Kiro, and the implementation is carried out in Claude Code connected through Nexus (`nexus claude`, Nexus Auto). Two Fireworks usages exist and are kept separate: the Nexus coding-agent usage during the build, and the Fireworks_API inference calls made by the running Forge app.
 
 ## Glossary
 
@@ -30,6 +32,14 @@ The build window is 4 to 6 days, so the scope is a single behavioral loop: detec
 - **Replay_Command**: The Intent_Flow operation that loads the Seed_Dataset into the Activity_Store for the invoking user.
 - **Confidence_Threshold**: The minimum confidence for displaying an Intent_Hypothesis, set to 0.6.
 - **Latency_Budget**: The target of 1500 ms for the time from inference request to a validated Intent_Hypothesis.
+- **Nexus**: Fireworks Nexus, the Fireworks service and CLI that routes coding-agent requests to Fireworks-hosted models and records per-account model usage on a dashboard.
+- **Nexus_Auto**: The Nexus model option that selects the Fireworks-hosted model automatically for each coding-agent request.
+- **Implementation_Harness**: Claude Code started with the command `nexus claude` and connected to Nexus with Nexus_Auto, used to implement Intent_Flow. Specs are authored in Kiro because the Nexus CLI does not support Kiro.
+- **Builder**: A person listed as a contributor to the Buildathon submission who has a registered Nexus account.
+- **Build_Window**: The period from Dec 14, 2026 to Dec 20, 2026, 11:59 PM PST.
+- **Nexus_Usage_Evidence**: A redacted screenshot of the Nexus dashboard of one Builder's registered account that shows the models used and the usage during the Build_Window.
+- **Runtime_Inference**: The Fireworks_API calls that the deployed Intent_Flow Forge functions make to produce Intent_Hypotheses. Runtime_Inference is separate from Nexus usage by the Implementation_Harness.
+- **Submission_Package**: The set of artifacts submitted to the Buildathon, listed in Requirement 14.
 
 ## Requirements
 
@@ -197,10 +207,17 @@ The build window is 4 to 6 days, so the scope is a single behavioral loop: detec
 #### Acceptance Criteria
 
 1. THE Intent_Flow SHALL be deployed to a Forge development or production environment and installable on an Atlassian cloud site through a public installation link.
-2. THE Intent_Flow repository SHALL contain a README that describes the single behavioral loop, the architecture, the setup steps, the Fireworks Nexus usage, and the Replay_Command usage.
-3. THE Intent_Flow project SHALL include a demo video script that shows opt-in, replayed activity, the Issue_Panel with evidence and latency, the one-click apply action, and a Rovo_Agent question, with a video length under 5 minutes.
-4. THE Intent_Flow repository SHALL contain a written explanation that maps features to the Fireworks Buildathon criteria (Fireworks Nexus build, low-latency interaction) and to the Codegeist bonus tracks (Rovo agent, Teamwork Graph, MCP).
-5. THE Intent_Flow SHALL be ready for the Fireworks Buildathon submission by Dec 20, 2026 11:59 PM PST and for the Codegeist submission by Dec 22, 2026 12:00 PM PST.
+2. THE Intent_Flow source code SHALL be published in a public GitHub repository whose README describes the single behavioral loop, the architecture, the setup steps, the Nexus usage, and the Replay_Command usage.
+3. THE Submission_Package SHALL include a project overview that names the intended user, the problem, and the approach.
+4. THE Submission_Package SHALL list every Builder, the Buildathon track, the coding agent (Claude Code), and the Nexus model option (Nexus_Auto).
+5. THE Submission_Package SHALL include one Nexus_Usage_Evidence screenshot from each Builder's registered Nexus account.
+6. THE Submission_Package SHALL contain Nexus_Usage_Evidence screenshots that show no credentials, API keys, or private prompts.
+7. THE Submission_Package SHALL include a note that states how the Nexus activity in the Nexus_Usage_Evidence connects to the implementation of Intent_Flow.
+8. THE Submission_Package SHALL include a demo video under 5 minutes that shows a real run of Intent_Flow (opt-in, replayed activity, the Issue_Panel with evidence and latency, the one-click apply action, and a Rovo_Agent question) and shows one specific use of Nexus during the build.
+9. THE Submission_Package SHALL disclose material AI assistance, including that the specs were authored in Kiro and the implementation was produced with Claude Code through Nexus.
+10. THE Intent_Flow repository SHALL contain a written explanation that maps features to the Fireworks Buildathon criteria (Nexus build, low-latency interaction) and to the Codegeist bonus tracks (Rovo agent, Teamwork Graph, MCP).
+11. THE Submission_Package SHALL describe Runtime_Inference and Nexus usage as separate usages and SHALL cite neither as evidence of the other.
+12. THE Intent_Flow SHALL be ready for the Fireworks Buildathon submission by Sunday Dec 20, 2026, 11:59 PM PST (Mon Dec 21, 2026, 07:59 UTC) and for the Codegeist submission by Tue Dec 22, 2026, 12:00 PM PST.
 
 ### Requirement 15: Scope Boundaries
 
@@ -211,3 +228,18 @@ The build window is 4 to 6 days, so the scope is a single behavioral loop: detec
 1. THE Intent_Flow SHALL infer intents only for the epic-splitting and unacknowledged-blocker loop on Jira epics.
 2. THE Intent_Flow SHALL train no machine learning model and SHALL use Window_Features plus the Fireworks_API for inference.
 3. THE Intent_Flow SHALL include no Bitbucket integration and no onboarding copilot.
+
+### Requirement 16: Nexus-Connected Implementation
+
+**User Story:** As a Buildathon participant, I want the implementation carried out through the Nexus-connected harness during the Build_Window, so that the build qualifies as meaningful Nexus use and can be verified.
+
+#### Acceptance Criteria
+
+1. THE Builder SHALL carry out the implementation of Intent_Flow code in the Implementation_Harness.
+2. THE Builder SHALL author the specs in Kiro and make no code changes in Kiro.
+3. THE Intent_Flow repository SHALL contain no commit that precedes Dec 14, 2026, 00:00 PST.
+4. WHEN a Builder commits implementation code, THE Builder SHALL make the commit during a period in which that Builder's Nexus account recorded usage in the Build_Window.
+5. THE Intent_Flow repository SHALL contain a build log that records, for each work session, the date, the Builder, and the Implementation_Harness command used.
+6. THE Submission_Package SHALL provide, for each Builder, the Nexus account identifier and the dates of Nexus usage in the Build_Window, so that the usage can be matched to the commit dates in the Intent_Flow repository.
+7. THE Intent_Flow Forge manifest and source code SHALL use the Fireworks_API credentials and model configuration of Runtime_Inference only, and SHALL contain no Nexus credentials.
+8. IF a Builder's Nexus_Usage_Evidence shows no usage in the Build_Window, THEN THE Submission_Package SHALL omit that Builder from the list of Builders.
