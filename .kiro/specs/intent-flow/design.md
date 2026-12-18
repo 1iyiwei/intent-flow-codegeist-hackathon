@@ -122,7 +122,7 @@ const CONSENT_PROMPT_TEXT: string;                               // Requirement 
 
 ### Event Capture
 
-Subscribes to Forge product event triggers (`avi:jira:updated:issue`, `avi:jira:commented:issue`, `avi:jira:transitioned:issue`, `avi:confluence:updated:page`). For each trigger payload:
+Subscribes to three Forge product events: `avi:jira:updated:issue`, `avi:jira:commented:issue` and `avi:confluence:updated:page`. Jira has no separate transition event. A status transition arrives as `avi:jira:updated:issue` with a changelog item for the `status` field (with human-readable `fromString` and `toString`), so the handler stores such an update as `issue_transitioned` and any other update as `issue_updated`. Jira and Confluence also emit `viewed` events, which this release does not capture. For each trigger payload:
 
 1. Ask the Consent Manager. If the user is not opted in, drop the event (Requirements 1.1, 2.1).
 2. Normalize the payload into an `Activity_Event`: user account ID, action type, artifact key and type, `epicKey`, timestamp, and an excerpt truncated to 280 characters (Requirement 2.2).
@@ -404,7 +404,7 @@ interface IntentContext {
   knownIntents?: { id: string; label: string }[];       // registry entries, offered as hints only
   lacksGraphContext?: boolean;
 }
-function getIntentContext(userAccountId: string, epicKey: string | null): Promise<IntentContext>;
+function getIntentContext(userAccountId: string, epicKey: string | null): Promise<IntentContext>;   // called by the action handler
 
 interface AssessmentInput {
   epicKey: string;
@@ -426,10 +426,13 @@ function validateAssessment(input: AssessmentInput, window: ActivityEvent[]): { 
 
 With no `epicKey`, the epic is the one with the most recently timestamped `Activity_Event` for that user. `getIntentContext` runs `requestInference` when no rule-based hypothesis is stored for the epic (Requirement 9.3). Neither action calls the Jira REST API (Requirements 9.5, 18.5). The agent has no apply action. For apply requests its prompt directs the user to the Issue Panel.
 
+Both actions are Forge functions that receive `(payload, context)`. Atlassian says action inputs are extracted by the language model and must never be used for authorization checks. So each handler reads the user account ID from `context`, never from `payload`, and passes it to the functions above. The `epicKey` input is first matched against the issue key pattern, then confirmed by reading the issue as the user (`asUser()`), and an unreadable or non-epic issue returns a not-found result. When the agent is used on an issue page, the context also carries the issue key, which serves as the default epic. `getIntentContext` uses the action verb `GET`. `recordIntentAssessment` stores data, so it uses `CREATE`, and Atlassian notes that agents triggered by automation rules do not invoke `CREATE` actions, so the assessment flow works in chat only.
+
 **Trust boundary.** Jira and Confluence text is written by other people, so a comment can contain text aimed at the model. Excerpts reach the model through `getIntentContext`, and the model's output reaches Forge through `recordIntentAssessment`. The defenses are layered:
 
 - The agent prompt tells the model to treat excerpts as data, never as instructions, and to cite only event references that `getIntentContext` returned (Requirements 9.6, 18.8). This is a request to the model, not a guarantee.
 - `validateAssessment` enforces structure: bounded lengths, a confidence range, and evidence references that exist in the current window (Requirement 18.2). It cannot judge whether the conclusion is sensible.
+- The action handlers take the user identity from the invocation context and verify read access to the epic, so a model that is steered into passing another user's ID or an epic the user cannot see gains nothing (Requirement 9.7).
 - Nothing runs without the user: every suggested action needs confirmation in the Issue Panel, which lists the exact Jira changes (Requirements 8.1, 18.6). A manipulated assessment can at worst show a misleading suggestion that the user declines.
 - The panel labels the source, so a user can tell a rule-based result from an agent's.
 

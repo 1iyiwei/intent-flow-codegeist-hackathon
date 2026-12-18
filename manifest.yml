@@ -1,0 +1,59 @@
+modules:
+  jira:issuePanel:
+    - key: intent-flow-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Intent Flow
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  trigger:
+    - key: activity-capture
+      function: capture
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:commented:issue
+        - avi:confluence:updated:page
+  rovo:agent:
+    - key: intent-flow-agent
+      name: Intent Flow
+      description: Explains what you are probably trying to do on a Jira epic, based on your recent activity.
+      prompt: |
+        You are Intent Flow, a placeholder agent. The real prompt is written in task 10.1.
+      conversationStarters:
+        - What am I probably trying to do?
+      actions:
+        - get-intent-context
+  action:
+    - key: get-intent-context
+      name: Get intent context
+      function: getIntentContext
+      actionVerb: GET
+      description: Returns the activity features and rule-based intent for a Jira epic.
+      inputs:
+        epicKey:
+          title: Epic key
+          type: string
+          required: false
+          description: The Jira issue key of the epic, for example PROJ-12. Leave empty to use the most recently active epic.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: capture
+      handler: capture.handler
+    - key: getIntentContext
+      handler: rovo/getIntentContext.handler
+resources:
+  - key: main
+    path: src/frontend/index.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.summary
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/2bc5ea36-2cf7-4527-a0e7-587677bc2b83
