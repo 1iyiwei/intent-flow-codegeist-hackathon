@@ -4,7 +4,7 @@
 
 Intent Flow is an Atlassian Forge app that infers a user's implicit, unstated intent from their recent Jira and Confluence actions and proactively suggests next steps. It is submitted to Atlassian Codegeist 2026 (deadline Tue Dec 22, 2026, 12:00 PM PST), targeting the Rovo agent, Teamwork Graph and MCP bonus tracks.
 
-The project is built by one person in a few days, and the owner also wants to learn the Atlassian platform technology while building, so the repository carries study notes alongside the code. The scope is a single behavioral loop: detecting that a user is preparing to split a Jira epic or is facing an unacknowledged blocker. Bitbucket handoff and the onboarding copilot are out of scope. The baseline inference is deterministic: fixed scoring rules over event-window features pick the intent, the confidence, the evidence and the suggested actions. The set of intents is held in a registry, so more intents can be added later without changing the rest of the app. No models are trained, no external model is called by the app, and the app declares neither the Forge LLMs module nor any external network access, so running it incurs no model charges. The Rovo agent reads the same features and the rule-based result through a Rovo action and answers in conversation using the language model that Atlassian provides to Rovo agents. The agent may also propose its own assessment, including an intent outside the registry, through a second Rovo action. The app validates every proposed assessment against the recorded events before it is stored, shows it separately from the rule-based result, and applies no Jira change without the user's confirmation in the Issue_Panel. The backend runs entirely on Forge: Forge storage for state and Forge functions for logic. Forge Remote is not used. Because a fresh install has no history, the demo relies on seeded and replayed activity.
+The project is built by one person in a few days, and the owner also wants to learn the Atlassian platform technology while building, so the repository carries study notes alongside the code. The scope is a single behavioral loop: detecting that a user is preparing to split a Jira epic or is facing an unacknowledged blocker. Bitbucket handoff and the onboarding copilot are out of scope. The baseline inference is deterministic: fixed scoring rules over event-window features pick the intent, the confidence, the evidence and the suggested actions. Stalled work produces no events, so the engine also reads the current statuses of the epic's child issues from Jira when it runs, and measures how long the epic has been idle. The set of intents is held in a registry, so more intents can be added later without changing the rest of the app. No models are trained, no external model is called by the app, and the app declares neither the Forge LLMs module nor any external network access, so running it incurs no model charges. The Rovo agent reads the same features and the rule-based result through a Rovo action and answers in conversation using the language model that Atlassian provides to Rovo agents. The agent may also propose its own assessment, including an intent outside the registry, through a second Rovo action. The app validates every proposed assessment against the recorded events before it is stored, shows it separately from the rule-based result, and applies no Jira change without the user's confirmation in the Issue_Panel. The backend runs entirely on Forge: Forge storage for state and Forge functions for logic. Forge Remote is not used. Because a fresh install has no history, the demo relies on seeded and replayed activity.
 
 ## Glossary
 
@@ -14,7 +14,10 @@ The project is built by one person in a few days, and the owner also wants to le
 - **Activity_Event**: A normalized record of one user action, containing user account ID, action type, artifact key, artifact type, related epic key (or none), timestamp and a short text excerpt.
 - **Event_Window**: The most recent Activity_Events of one user related to one Jira epic, limited to the last 20 events or the last 7 days, whichever yields fewer events.
 - **Feature_Extractor**: The Intent_Flow component that converts an Event_Window into Window_Features.
-- **Window_Features**: A structured summary of an Event_Window: counts per action type, time gaps between events, count of status transitions delayed beyond 3 days, count of comments on child issues, and count of edits to linked Confluence pages.
+- **Window_Features**: A structured summary of an Event_Window and its Jira_Snapshot: counts per action type, time gaps between events, count of status transitions delayed beyond 3 days, count of comments on child issues, count of edits to linked Confluence pages, the Idle_Time, the count of child issues In Progress for more than 7 days, and the count of child issues in a review status for more than 5 days.
+- **Idle_Time**: The time from the newest Activity_Event in the Event_Window to the moment of the inference.
+- **Jira_Snapshot**: The current state of up to 50 child issues of one epic, read through the Jira REST API at inference time. A child issue is In Progress when its status category is In Progress, and is in a review status when its status name contains "review", ignoring case. For each child issue the Jira_Snapshot records whether it has been In Progress for more than 7 days or in a review status for more than 5 days since its last status change.
+- **Snapshot_Reader**: The Intent_Flow component that reads the Jira_Snapshot.
 - **Intent_Definition**: One entry of the Intent_Registry. It has an identifier, a display label, a scoring formula that maps Window_Features to a score between 0.0 and 1.0, a rule that selects Evidence_Items, and a rule that builds Suggested_Actions.
 - **Intent_Registry**: The ordered list of Intent_Definitions known to Intent_Flow. The initial registry contains the epic-split Intent_Definition followed by the unacknowledged-blocker Intent_Definition.
 - **Scoring_Rules**: The fixed formulas, defined in the design document, with which the Intent_Definitions of the initial Intent_Registry map Window_Features to scores.
@@ -22,8 +25,9 @@ The project is built by one person in a few days, and the owner also wants to le
 - **Record_Action**: The Rovo action with which the Rovo_Agent submits a Rovo_Assessment for one epic.
 - **Rovo_Assessment**: An Intent_Hypothesis that the Rovo_Agent proposed through the Record_Action, validated by Intent_Flow and stored with the source Rovo agent.
 - **Inference_Engine**: The Intent_Flow component that applies the Scoring_Rules to Window_Features and builds the Intent_Hypothesis.
-- **Intent_Hypothesis**: The output of the Inference_Engine, containing an identifier, an intent label, a source (rules or Rovo agent), a confidence between 0.0 and 1.0, a list of Evidence_Items, a list of Suggested_Actions, a flag that marks missing graph context, and a creation timestamp.
+- **Intent_Hypothesis**: The output of the Inference_Engine, containing an identifier, an intent label, a source (rules or Rovo agent), a confidence between 0.0 and 1.0, a list of Evidence_Items, a list of Findings, a list of Suggested_Actions, a flag that marks missing graph context, a flag that marks a missing Jira snapshot, and a creation timestamp.
 - **Evidence_Item**: A reference to one Activity_Event, with a one-sentence explanation of how that event supports the intent.
+- **Finding**: A one-sentence statement about the current state of one child issue, taken from the Jira_Snapshot and naming the issue key, that supports the intent.
 - **Suggested_Action**: A proposed Jira change that the user can apply with one click. Supported types are: create child issues, add an issue link, and add a comment.
 - **Applied_Action**: A Suggested_Action that the user confirmed and that Intent_Flow executed.
 - **Issue_Panel**: The Forge Jira issue panel module that displays the Intent_Hypothesis for the current issue.
@@ -71,10 +75,13 @@ The project is built by one person in a few days, and the owner also wants to le
 #### Acceptance Criteria
 
 1. WHEN an inference is requested for a user and an epic, THE Feature_Extractor SHALL build the Event_Window from that user's Activity_Events related to the epic or its child issues.
-2. THE Feature_Extractor SHALL produce Window_Features containing counts per action type, time gaps between consecutive events, the count of delayed status transitions, the count of comments on child issues, and the count of edits to linked Confluence pages.
+2. THE Feature_Extractor SHALL produce Window_Features containing counts per action type, time gaps between consecutive events, the count of delayed status transitions, the count of comments on child issues, the count of edits to linked Confluence pages, the Idle_Time, the count of child issues In Progress for more than 7 days, and the count of child issues in a review status for more than 5 days.
 3. THE Feature_Extractor SHALL produce identical Window_Features for identical Event_Windows.
-4. WHEN the Event_Window contains fewer than 3 Activity_Events, THE Feature_Extractor SHALL mark the Window_Features as insufficient.
+4. WHEN the Event_Window contains fewer than 3 Activity_Events and the Jira_Snapshot shows no child issue that is In Progress or in a review status, THE Feature_Extractor SHALL mark the Window_Features as insufficient.
 5. FOR ALL valid Window_Features, serializing to JSON then parsing then serializing SHALL produce identical JSON (round-trip property).
+6. WHEN an inference is requested, THE Snapshot_Reader SHALL read up to 50 child issues of the epic through the Jira REST API with the permissions of the invoking user, and SHALL determine for each child issue whether it meets the staleness conditions of the Jira_Snapshot.
+7. THE Snapshot_Reader SHALL decide staleness from the time of the last status change of the child issue, and SHALL NOT use the status category change time for a review status.
+8. IF reading the Jira_Snapshot fails, THEN THE Inference_Engine SHALL continue with the snapshot counts set to 0 and SHALL flag the Intent_Hypothesis as lacking the Jira snapshot.
 
 ### Requirement 4: Related Context via Teamwork Graph
 
@@ -101,8 +108,9 @@ The project is built by one person in a few days, and the owner also wants to le
 7. WHEN the Window_Features are insufficient, THE Inference_Engine SHALL return a result stating that more activity is needed and SHALL produce no Intent_Hypothesis.
 8. THE Inference_Engine SHALL store each Intent_Hypothesis in the Activity_Store with its creation timestamp.
 9. FOR ALL valid Intent_Hypotheses, serializing to JSON then parsing then serializing SHALL produce an equivalent Intent_Hypothesis (round-trip property).
-10. THE Inference_Engine SHALL compute scores such that increasing the delayed transition count never decreases the blocker score, and increasing the count of edits to linked Confluence pages never decreases the epic-split score.
+10. THE Inference_Engine SHALL compute scores such that increasing the delayed transition count, the Idle_Time, the count of child issues In Progress for more than 7 days, or the count of comments on child issues never decreases the blocker score, and increasing the count of edits to linked Confluence pages never decreases the epic-split score.
 11. IF the Inference_Engine raises an unexpected error, THEN THE Inference_Engine SHALL log the error without activity excerpts and SHALL return an error result with the category classification error.
+12. WHEN the Jira_Snapshot contributes to the score of the selected intent, THE Inference_Engine SHALL attach one Finding for each contributing child issue, at most 5.
 
 ### Requirement 6: Secrets and Backend Boundaries
 
@@ -112,6 +120,7 @@ The project is built by one person in a few days, and the owner also wants to le
 
 1. THE Intent_Flow SHALL contain no API keys, tokens or other secrets in source code, logs, Activity_Store content or responses to the UI.
 2. THE Intent_Flow SHALL run all backend logic in Forge functions and Forge storage and SHALL use no Forge Remote service.
+3. THE Intent_Flow SHALL declare only the Forge scopes that the features in this document need.
 
 ### Requirement 7: Jira Issue Panel
 
@@ -121,12 +130,13 @@ The project is built by one person in a few days, and the owner also wants to le
 
 1. WHEN a user with opt-in status opens an epic that has a stored Intent_Hypothesis with confidence at or above the Confidence_Threshold, THE Issue_Panel SHALL display the intent label, the confidence as a percentage, and the Suggested_Actions.
 2. WHEN a user with opt-in status opens an epic without a stored Intent_Hypothesis, THE Issue_Panel SHALL request an inference and display a loading indicator until the result arrives.
-3. THE Issue_Panel SHALL display a "Why I think this" section listing each Evidence_Item with its action type, artifact key, timestamp and explanation.
+3. THE Issue_Panel SHALL display a "Why I think this" section listing each Evidence_Item with its action type, artifact key, timestamp and explanation, and each Finding with its issue key and text.
 4. WHEN the Intent_Hypothesis has a confidence below the Confidence_Threshold, THE Issue_Panel SHALL display a message that no confident intent was detected and SHALL hide the Suggested_Actions.
 5. IF an inference returns an error result, THEN THE Issue_Panel SHALL display the failure category and a retry control.
 6. WHEN a user selects the refresh control, THE Issue_Panel SHALL request a new inference and replace the displayed Intent_Hypothesis with the result.
 7. WHEN the Intent_Hypothesis was flagged as lacking graph context, THE Issue_Panel SHALL display a notice that related Confluence and Jira context was unavailable.
 8. WHEN a Rovo_Assessment is stored for the epic, THE Issue_Panel SHALL display it in a section that is separate from the rule-based Intent_Hypothesis and labeled with its source and creation time, using the same display of intent label, confidence, evidence and Suggested_Actions, including the Confidence_Threshold behavior.
+9. WHEN the Intent_Hypothesis was flagged as lacking the Jira snapshot, THE Issue_Panel SHALL display a notice that the current statuses of the child issues were unavailable.
 
 ### Requirement 8: One-Click Apply Action
 
@@ -240,7 +250,7 @@ The project is built by one person in a few days, and the owner also wants to le
 1. THE Inference_Engine SHALL obtain every intent it can select from the Intent_Registry and SHALL contain no logic that names a specific intent outside the Intent_Definitions.
 2. WHEN an Intent_Definition is added to the Intent_Registry, THE Inference_Engine SHALL include it in intent selection without changes to the Feature_Extractor, the Issue_Panel, the apply flow, the Rovo_Agent or the MCP_Tool.
 3. THE Issue_Panel SHALL display the intent label of the selected Intent_Definition without a list of labels that is separate from the Intent_Registry.
-4. THE Intent_Flow SHALL ship an Intent_Registry that contains exactly the epic-split Intent_Definition followed by the unacknowledged-blocker Intent_Definition.
+4. THE Intent_Flow SHALL ship an Intent_Registry that contains the epic-split Intent_Definition followed by the unacknowledged-blocker Intent_Definition, followed by the candidate Intent_Definitions of Requirement 19 that are enabled and no others.
 
 ### Requirement 18: Rovo Agent Assessment
 
@@ -254,5 +264,17 @@ The project is built by one person in a few days, and the owner also wants to le
 4. IF the validation fails, THEN THE Intent_Flow SHALL store nothing and SHALL return to the Rovo_Agent a message that names each failed check.
 5. THE Record_Action SHALL perform no Jira change.
 6. THE Issue_Panel SHALL require the user's confirmation before executing any Suggested_Action of a Rovo_Assessment, as for every other Suggested_Action.
-7. WHEN the Record_Action is invoked for an epic that has fewer than 3 events in its Event_Window, THE Intent_Flow SHALL store nothing and SHALL return that more activity is needed.
+7. WHEN the Record_Action is invoked for an epic whose Window_Features are insufficient, THE Intent_Flow SHALL store nothing and SHALL return that more activity is needed.
 8. THE Rovo_Agent SHALL instruct the Rovo language model to call the Record_Action only with evidence references that appeared in the output of the Context_Action.
+
+### Requirement 19: Candidate Intents (Optional)
+
+**User Story:** As the project owner, I want the next intents defined in advance in priority order, so that I can add them as time allows without redesigning anything.
+
+#### Acceptance Criteria
+
+1. WHERE the review-limbo intent is enabled, THE Intent_Registry SHALL contain a review-limbo Intent_Definition that scores from the count of child issues in a review status for more than 5 days and from the Idle_Time, and whose Suggested_Action is an add-comment action on the child issue that has been in a review status the longest, asking for the review status.
+2. WHERE the spec-drift intent is enabled, THE Intent_Registry SHALL contain a spec-drift Intent_Definition that scores from the count of edits to linked Confluence pages in the Event_Window while at least one child issue is In Progress, and whose Suggested_Actions are add-comment actions on at most 3 In Progress child issues, naming the edited page.
+3. WHERE the silent-handoff intent is enabled, THE Event_Capture SHALL store assignee changes as Activity_Events with the action type issue assigned, and THE Intent_Registry SHALL contain a silent-handoff Intent_Definition that scores from assignee changes with no status transition and no comment of 40 or more characters on the same issue within 24 hours, and whose Suggested_Action is an add-comment action on that issue with a handoff checklist.
+4. WHERE the reopen-ping-pong intent is enabled, THE Snapshot_Reader SHALL count backward status transitions from the changelog of up to 10 child issues, and THE Intent_Registry SHALL contain a reopen-ping-pong Intent_Definition that scores from the count of child issues with 2 or more backward status transitions, and whose Suggested_Action is an add-comment action asking the participants to agree on acceptance criteria.
+5. THE Intent_Flow SHALL be complete and ready for submission when none of the candidate intents is enabled.
