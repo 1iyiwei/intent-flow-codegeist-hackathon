@@ -7,15 +7,15 @@ Intent Flow is a single Forge app that watches a user's recent Jira and Confluen
 The project is built by one person in a few days, so the design narrows scope everywhere it can:
 
 - **One loop.** Every component serves the epic-split / unacknowledged-blocker loop on Jira epics. No Bitbucket, no onboarding copilot.
-- **Rules, not a model.** Inference is a pure function from `Window_Features` to a hypothesis. Nothing is trained and no external model is called. This costs nothing to run, is instant, and is deterministic, which also makes it easy to test and to explain.
+- **A rules baseline over a registry of intents.** Baseline inference is a pure function from `Window_Features` to a hypothesis. Nothing is trained and the app calls no external model, so it costs nothing to run, is instant, and is deterministic, which makes it easy to test and to explain. Intents live in an `Intent_Registry` that the engine iterates, so the first release ships two intents and adding another is adding one entry (Requirement 17).
 - **Forge-only, no egress, no billing.** All logic runs in Forge functions with Forge storage. The manifest declares no external fetch permission, no Forge LLMs module and no Forge Remote. The Forge LLMs API has no free allowance and bills the developer, so it is deliberately not used.
-- **The Rovo agent supplies the language.** The agent explains the stored result conversationally using the model Atlassian provides to Rovo agents. The agent is instructed to use only what the Rovo action returns.
+- **The Rovo agent reasons, Forge validates.** The agent reads the features, the events and the rule-based result through a context action, answers in conversation, and may record its own assessment through a second action. Forge checks that assessment against the recorded events before storing it, and the panel shows it separately from the rule-based result (Requirement 18). The agent's model is the one Atlassian provides to Rovo agents, billed to the site's Rovo credits and not to the developer.
 - **Seeded demo.** A fresh install has no history, so a bundled `Seed_Dataset` and a `Replay_Command` populate the Issue Panel immediately, with a visible "Demo data" label.
 - **Study notes.** `LEARNING.md` explains each Atlassian platform capability the app uses (Requirement 16).
 
 Possible later upgrade, not part of this spec: an optional Forge LLM step that rewrites the intent label and action text. The pure scoring function would stay the source of truth.
 
-The design maps onto the 16 requirements in `requirements.md`. Requirements 12, 14, 15 and 16 are mostly manifest, repository and process constraints, so they are checked by smoke tests and a checklist rather than modeled as components.
+The design maps onto the 18 requirements in `requirements.md`. Requirements 12, 14, 15 and 16 are mostly manifest, repository and process constraints, so they are checked by smoke tests and a checklist rather than modeled as components.
 
 ## Architecture
 
@@ -27,9 +27,9 @@ graph TB
         CM[Consent Manager]
         FE[Feature Extractor]
         TGC[Teamwork Graph Client]
-        IE[Inference Engine<br/>Scoring Rules]
+        IE[Inference Engine<br/>Intent Registry + Scoring Rules]
         Panel[Issue Panel<br/>Jira issue panel module]
-        Rovo[Rovo Agent + Action]
+        Rovo[Rovo Agent<br/>Context + Record actions]
         MCP[MCP Tool]
         Replay[Replay Command]
         Store[(Activity Store<br/>Forge storage)]
@@ -43,6 +43,7 @@ graph TB
     EC --> Store
     Panel --> IE
     Rovo --> IE
+    Rovo -- "validated assessment" --> Store
     MCP --> IE
     IE --> CM
     IE --> FE --> Store
@@ -55,7 +56,7 @@ graph TB
 
 ### Why Forge-only and rules-only
 
-Forge functions, Forge storage and Forge product triggers cover every need: event capture, persistence, and the Atlassian API calls. An external model would add either a billed Forge LLMs call or an egress permission plus an API key, plus a second thing to secure. Rules give up open-ended labels, and in exchange the whole inference path runs inside the function in milliseconds, for free, with the same answer every time.
+Forge functions, Forge storage and Forge product triggers cover every need: event capture, persistence, and the Atlassian API calls. An external model would add either a billed Forge LLMs call or an egress permission plus an API key, plus a second thing to secure. Rules give up open-ended labels, and in exchange the baseline path runs inside the function in milliseconds, for free, with the same answer every time. The Rovo agent restores open-ended labels on top of that baseline, without any model call from app code.
 
 ### Request flow for an inference
 
@@ -111,7 +112,7 @@ function optOut(userAccountId: string): Promise<ConsentRecord>;  // Requirement 
 const CONSENT_PROMPT_TEXT: string;                               // Requirement 1.2
 ```
 
-`optOut` writes the opt-out record first, then deletes the user's `events:{userAccountId}` list and every `hypothesis:{userAccountId}:*` key, within 5 seconds. It touches no other user's keys. `Applied_Action` records stay, because they describe changes already made in Jira. The prompt text states the recorded action types, where data is stored, and that no data leaves the Atlassian platform.
+`optOut` writes the opt-out record first, then deletes the user's `events:{userAccountId}` list every `hypothesis:{userAccountId}:*` key and every `assessment:{userAccountId}:*` key, within 5 seconds. It touches no other user's keys. `Applied_Action` records stay, because they describe changes already made in Jira. The prompt text states the recorded action types, where data is stored, and that no data leaves the Atlassian platform.
 
 ### Event Capture
 
@@ -178,11 +179,26 @@ function getRelatedArtifacts(epicKey: string): Promise<{ artifacts: RelatedArtif
 function selectRelatedTitles(artifacts: RelatedArtifact[]): string[]; // the 10 most recently updated titles
 ```
 
-### Inference Engine and Scoring Rules
+### Intent Registry and Inference Engine
 
-The engine orchestrates one inference: consent check, feature extraction, related artifacts, scoring, hypothesis construction, persistence. The scoring and construction steps are pure functions.
+The engine orchestrates one inference: consent check, feature extraction, related artifacts, scoring every registered intent, hypothesis construction, persistence. Everything specific to one intent lives in an `IntentDefinition`, and the engine only iterates the registry (Requirement 17). The scoring and construction steps are pure functions.
 
-**Scoring Rules.** With `cap(n, c) = min(n, c)` and `maxGapMs` the largest value in `timeGapsMs` (0 when empty):
+```typescript
+interface IntentDefinition {
+  id: string;                                   // e.g. 'preparing_to_split_epic'
+  label: string;                                // shown in the panel and returned by the MCP tool
+  score(f: WindowFeatures): number;             // pure, in [0.0, 1.0]
+  selectEvidence(window: ActivityEvent[]): EvidenceItem[];   // at most 5, newest first
+  buildActions(ctx: { epicKey: string; features: WindowFeatures; relatedTitles: string[] }): SuggestedAction[];
+}
+
+// Order matters: it breaks ties (Requirement 5.2).
+const INTENT_REGISTRY: IntentDefinition[] = [epicSplitIntent, unacknowledgedBlockerIntent];
+```
+
+Adding an intent is writing one more `IntentDefinition` and appending it to `INTENT_REGISTRY`. No other component names a specific intent. If a new intent needs signals that the features do not carry yet (for example assignee changes, issue links or page views), the work happens in Event Capture and the Feature Extractor: add optional fields to `ActivityEvent` and `WindowFeatures`. Existing intents keep working because they read only the fields they use.
+
+**Scoring rules of the initial registry.** With `cap(n, c) = min(n, c)` and `maxGapMs` the largest value in `timeGapsMs` (0 when empty):
 
 ```
 splitScore   = 0.5 * cap(linkedPageEditCount, 3) / 3
@@ -194,24 +210,24 @@ blockerScore = 0.5 * cap(delayedTransitionCount, 2) / 2
              + 0.2 * (maxGapMs >= 3 days ? 1 : 0)
 ```
 
-Both scores lie in `[0.0, 1.0]` by construction, and each is non-decreasing in every feature that appears in it, which gives the monotonicity in Requirement 5.10. The selected intent is the higher score, with epic split winning ties (Requirement 5.2). The weights are starting values and can be tuned, but they must keep the Seed_Dataset above the 0.6 threshold.
+Both scores lie in `[0.0, 1.0]` by construction, and each is non-decreasing in every feature that appears in it, which gives the monotonicity in Requirement 5.10. The engine scores every definition, selects the highest score, and breaks ties by registry order, which puts epic split first (Requirement 5.2). The weights are starting values and can be tuned, but they must keep the Seed_Dataset above the 0.6 threshold.
 
-**Evidence.** The engine takes events from the window whose action types are relevant to the selected intent (`page_updated`, `issue_commented`, `issue_updated` for epic split; `issue_transitioned`, `issue_commented` for blocker), sorted newest first, at most 5. When none are relevant it falls back to the 5 newest events. Each `EvidenceItem` carries `eventRef` and a templated one-sentence explanation per action type and intent.
+**Evidence rules of the initial registry.** The engine takes events from the window whose action types are relevant to the selected intent (`page_updated`, `issue_commented`, `issue_updated` for epic split; `issue_transitioned`, `issue_commented` for blocker), sorted newest first, at most 5. When none are relevant it falls back to the 5 newest events. Each `EvidenceItem` carries `eventRef` and a templated one-sentence explanation per action type and intent.
 
-**Actions.**
+**Action rules of the initial registry.**
 
 - Epic split: one `create_child_issues` action with up to 3 summaries of the form `Follow-up: <related title>` from the related titles, or `Split from <epicKey>: part N` when no titles are available.
 - Unacknowledged blocker: one `add_comment` action on the epic whose body states how many transitions were delayed and asks for a status update.
 
 ```typescript
-type IntentLabel = 'preparing_to_split_epic' | 'unacknowledged_blocker';
-
 interface IntentHypothesis {
   id: string;
   epicKey: string;
-  intentLabel: IntentLabel;
-  confidence: number;             // 0.0 - 1.0, equals the selected score
-  evidence: EvidenceItem[];       // <= 5, newest first
+  intentId: string | null;        // registry id for source 'rules', null for free-text Rovo assessments
+  intentLabel: string;            // the registry label, or the agent's free-text label (1-80 chars)
+  source: 'rules' | 'rovo_agent';
+  confidence: number;             // 0.0 - 1.0; for rules it equals the selected score
+  evidence: EvidenceItem[];       // <= 5; newest first for rules
   suggestedActions: SuggestedAction[];
   lacksGraphContext: boolean;
   createdAt: string;
@@ -233,15 +249,17 @@ type InferenceResult =
 function requestInference(userAccountId: string, epicKey: string): Promise<InferenceResult>;
 
 // Pure, independently testable:
-function scoreEpicSplit(f: WindowFeatures): number;
-function scoreBlocker(f: WindowFeatures): number;
-function selectIntent(f: WindowFeatures): { label: IntentLabel; score: number };
-function buildEvidence(window: ActivityEvent[], label: IntentLabel): EvidenceItem[];
-function buildActions(label: IntentLabel, epicKey: string, f: WindowFeatures, titles: string[]): SuggestedAction[];
-function classify(window: ActivityEvent[], f: WindowFeatures, epicKey: string, titles: string[]): Omit<IntentHypothesis, 'id' | 'createdAt' | 'lacksGraphContext'>;
+function selectIntent(registry: IntentDefinition[], f: WindowFeatures): { definition: IntentDefinition; score: number };
+function classify(
+  registry: IntentDefinition[],
+  window: ActivityEvent[],
+  f: WindowFeatures,
+  epicKey: string,
+  titles: string[],
+): Omit<IntentHypothesis, 'id' | 'createdAt' | 'lacksGraphContext'>;
 ```
 
-`add_issue_link` stays a supported action type in the model, as the requirements list it, but no scoring path produces it yet.
+`add_issue_link` is a supported action type in the model, as the requirements list it. No registered intent produces it yet, but an agent assessment can.
 
 The engine measures its own duration for the log line (Requirement 13.1). Unexpected exceptions inside `requestInference` are caught, logged without excerpts, and returned as `{ kind: 'error', category: 'classification_error' }` (Requirement 5.11).
 
@@ -250,20 +268,39 @@ The engine measures its own duration for the log line (Requirement 13.1). Unexpe
 A Forge Jira issue panel built with UI Kit. Pure rendering logic is separated from UI Kit calls so it can be tested without a browser.
 
 ```typescript
-function renderPanelState(result: InferenceResult | { kind: 'loading' }, consent: ConsentRecord | null, events: ActivityEvent[]): PanelViewModel;
+function renderHypothesis(h: IntentHypothesis, events: ActivityEvent[]): HypothesisView;   // pure, used for both sources
+
+function renderPanelState(
+  result: InferenceResult | { kind: 'loading' },
+  assessment: IntentHypothesis | null,   // the stored Rovo_Assessment for the epic, if any
+  consent: ConsentRecord | null,
+  events: ActivityEvent[],
+): PanelViewModel;
+
+interface HypothesisView {
+  mode: 'confident' | 'low_confidence';
+  source: 'rules' | 'rovo_agent';
+  createdAt: string;
+  intentLabel?: string;
+  confidencePercent?: number;
+  suggestedActions?: SuggestedAction[];       // omitted below the threshold
+  evidenceRows: { actionType: string; artifactKey: string; timestamp: string; explanation: string; demoData: boolean }[];
+  graphContextMissing?: boolean;
+}
 
 interface PanelViewModel {
   mode: 'consent_prompt' | 'loading' | 'confident' | 'low_confidence' | 'error' | 'insufficient';
   intentLabel?: string;
   confidencePercent?: number;
   suggestedActions?: SuggestedAction[];
-  evidenceRows?: { actionType: string; artifactKey: string; timestamp: string; explanation: string; demoData: boolean }[];
+  evidenceRows?: HypothesisView['evidenceRows'];
   graphContextMissing?: boolean;
   errorCategory?: string;
+  assessment?: HypothesisView;                // separate section for a Rovo_Assessment (Requirement 7.8)
 }
 ```
 
-Below the 0.6 `Confidence_Threshold`, `mode` is `'low_confidence'` and `suggestedActions` is omitted from the view model entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
+Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
 
 ### Apply Action flow
 
@@ -279,23 +316,55 @@ type ApplyResult =
 
 `applySuggestedAction` first looks up an `Applied_Action` keyed by `(hypothesisId, actionType)`. If it exists, it returns `already_applied` and makes no Jira call (Requirement 8.6). Otherwise it calls the Jira REST API as the invoking user (`asUser()`), then stores an `Applied_Action`. A rejected change writes nothing and stays retryable (Requirement 8.5).
 
-### Rovo Agent
+### Rovo Agent, Context Action and Record Action
 
-A `rovo:agent` module whose prompt tells the Rovo model to answer only from the output of one `rovo:action`. The action calls the same stored-hypothesis lookup and `requestInference` as the panel. The agent module never calls the Jira REST API (Requirement 9.5); for apply requests the action returns a fixed redirect message.
+A `rovo:agent` module with two `rovo:action` modules. The agent's language model is the one Atlassian provides to Rovo agents. It is not called from app code, and the app declares no LLM module.
+
+1. The user asks what they are probably trying to do. The agent calls `getIntentContext`.
+2. The agent reasons over the returned features, events and rule-based result, and answers in chat. When it reaches its own conclusion, it may call `recordIntentAssessment`.
+3. Forge validates the input against the recorded events and stores it separately from the rule-based result. The Issue Panel shows it in its own section.
 
 ```typescript
-function answerIntentQuestion(userAccountId: string, epicKey: string | null): Promise<RovoAnswer>;
-
-interface RovoAnswer {
-  kind: 'answer' | 'opt_in_required' | 'redirect_to_panel';
-  intentLabel?: string;
-  confidencePercent?: number;
-  topEvidence?: EvidenceItem[];   // at most 3
-  suggestedActions?: SuggestedAction[];
+interface IntentContext {
+  kind: 'context' | 'opt_in_required' | 'insufficient_data';
+  epicKey?: string;
+  features?: WindowFeatures;
+  events?: { eventRef: string; actionType: string; artifactKey: string; timestamp: string; excerpt: string; seeded?: boolean }[];  // the Event_Window, at most 20
+  relatedTitles?: string[];                              // at most 10
+  rulesHypothesis?: IntentHypothesis;
+  knownIntents?: { id: string; label: string }[];       // registry entries, offered as hints only
+  lacksGraphContext?: boolean;
 }
+function getIntentContext(userAccountId: string, epicKey: string | null): Promise<IntentContext>;
+
+interface AssessmentInput {
+  epicKey: string;
+  intentLabel: string;
+  confidence: number;
+  evidence: { eventRef: string; explanation: string }[];
+  suggestedActions: SuggestedAction[];
+}
+type RecordResult =
+  | { kind: 'recorded'; hypothesisId: string }
+  | { kind: 'rejected'; failures: string[] }
+  | { kind: 'opt_in_required' }
+  | { kind: 'insufficient_data' };
+function recordIntentAssessment(userAccountId: string, input: AssessmentInput): Promise<RecordResult>;
+
+// Pure and independently testable (Requirement 18.2):
+function validateAssessment(input: AssessmentInput, window: ActivityEvent[]): { ok: true; hypothesis: Omit<IntentHypothesis, 'id' | 'createdAt'> } | { ok: false; failures: string[] };
 ```
 
-With no `epicKey`, the epic is the one with the most recently timestamped `Activity_Event` for that user. The prompt wording that grounds the model (Requirement 9.6) is a constant checked by a unit test.
+With no `epicKey`, the epic is the one with the most recently timestamped `Activity_Event` for that user. `getIntentContext` runs `requestInference` when no rule-based hypothesis is stored for the epic (Requirement 9.3). Neither action calls the Jira REST API (Requirements 9.5, 18.5). The agent has no apply action. For apply requests its prompt directs the user to the Issue Panel.
+
+**Trust boundary.** Jira and Confluence text is written by other people, so a comment can contain text aimed at the model. Excerpts reach the model through `getIntentContext`, and the model's output reaches Forge through `recordIntentAssessment`. The defenses are layered:
+
+- The agent prompt tells the model to treat excerpts as data, never as instructions, and to cite only event references that `getIntentContext` returned (Requirements 9.6, 18.8). This is a request to the model, not a guarantee.
+- `validateAssessment` enforces structure: bounded lengths, a confidence range, and evidence references that exist in the current window (Requirement 18.2). It cannot judge whether the conclusion is sensible.
+- Nothing runs without the user: every suggested action needs confirmation in the Issue Panel, which lists the exact Jira changes (Requirements 8.1, 18.6). A manipulated assessment can at worst show a misleading suggestion that the user declines.
+- The panel labels the source, so a user can tell a rule-based result from an agent's.
+
+The grounding prompt text is a constant checked by a unit test.
 
 ### MCP Tool
 
@@ -325,7 +394,8 @@ All records live in Forge `key-value` storage (`Activity_Store`), namespaced by 
 // Storage keys (conceptual):
 // consent:{userAccountId}                -> ConsentRecord
 // events:{userAccountId}                 -> ActivityEvent[]   (capped at 200, newest last)
-// hypothesis:{userAccountId}:{epicKey}   -> IntentHypothesis (most recent)
+// hypothesis:{userAccountId}:{epicKey}   -> IntentHypothesis (most recent, source 'rules')
+// assessment:{userAccountId}:{epicKey}   -> IntentHypothesis (most recent, source 'rovo_agent')
 // applied:{hypothesisId}:{actionType}    -> AppliedAction
 
 interface AppliedAction {
@@ -350,7 +420,8 @@ The pure, input-varying pieces (consent gating, event normalization, dedup and p
 - 2.3 (pruning) and 2.4 (dedup) constrain the same stored set, so one property (4) covers both with one generator.
 - 3.5 and 5.9 are the same round-trip pattern on two types, kept separate (6 and 15) because the generators differ.
 - 5.1 and 5.2 (highest score wins, ties go to epic split) are one selection rule (13).
-- 9.2's "top 3 evidence" and "most recently active epic" share one generated scenario and are one property (25).
+- 9.2's epic selection and its payload bounds share one generated scenario and are one property (25).
+- 5.1 and 5.2 (highest score wins, ties by registry order) and 17.2 (a new intent is selected without other changes) both concern the registry. Property 13 covers selection over any registry, and Property 31 covers the end-to-end claim of Requirement 17.
 
 ### Property 1: No event capture without opt-in
 
@@ -424,9 +495,9 @@ For any window, features, epic key and related titles, calling `classify` twice 
 
 **Validates: Requirements 5.3**
 
-### Property 13: The highest score wins and ties go to epic split
+### Property 13: The highest score wins and ties go to the first registry entry
 
-For any non-insufficient `WindowFeatures`, `selectIntent` returns the intent with the larger score, and returns `preparing_to_split_epic` when the two scores are equal.
+For any registry of intent definitions and any non-insufficient `WindowFeatures`, `selectIntent` returns a definition whose score is the maximum, and among definitions with equal maximum scores returns the one that appears first in the registry. For the initial registry, equal epic-split and blocker scores select epic split.
 
 **Validates: Requirements 5.1, 5.2**
 
@@ -444,7 +515,7 @@ For any valid `IntentHypothesis`, serializing, parsing and serializing again pro
 
 ### Property 16: Suggested actions are well formed for the selected intent
 
-For any classified hypothesis, the actions contain only supported types. For the epic-split intent there is one `create_child_issues` action with 1 to 3 non-empty summaries, and for the blocker intent there is one `add_comment` action with a non-empty body.
+For any hypothesis classified with the initial registry, the actions contain only supported types. For the epic-split intent there is one `create_child_issues` action with 1 to 3 non-empty summaries, and for the blocker intent there is one `add_comment` action with a non-empty body.
 
 **Validates: Requirements 5.6**
 
@@ -468,7 +539,7 @@ For any hypothesis with `confidence < 0.6`, `renderPanelState` returns `mode: 'l
 
 ### Property 20: Scores are monotonic in their features
 
-For any `WindowFeatures` and any increase of `delayedTransitionCount`, `scoreBlocker` does not decrease. For any increase of `linkedPageEditCount`, `scoreEpicSplit` does not decrease.
+For any `WindowFeatures` and any increase of `delayedTransitionCount`, the score of the unacknowledged-blocker definition does not decrease. For any increase of `linkedPageEditCount`, the score of the epic-split definition does not decrease.
 
 **Validates: Requirements 5.10**
 
@@ -490,15 +561,15 @@ For any action already applied for a hypothesis, calling `applySuggestedAction` 
 
 **Validates: Requirements 8.6**
 
-### Property 24: Rovo agent never mutates Jira
+### Property 24: Rovo actions never mutate Jira
 
-For any question to the Rovo agent, including apply-style requests, handling it results in zero calls to the Jira-mutating client, and apply-style requests receive a `redirect_to_panel` answer.
+For any input to `getIntentContext` and `recordIntentAssessment`, whether valid, invalid, from an opted-in user or not, handling it results in zero calls to the Jira-mutating client.
 
-**Validates: Requirements 9.5**
+**Validates: Requirements 9.5, 18.5**
 
-### Property 25: Rovo agent selects the right epic and truncates evidence
+### Property 25: The context action selects the right epic and bounds its payload
 
-For any set of stored hypotheses across epics with distinct activity timestamps, asking with no epic key returns the hypothesis for the epic with the most recently timestamped activity, and `topEvidence` contains at most 3 items, the first 3 of that hypothesis's evidence.
+For any set of events across epics, calling `getIntentContext` with no epic key returns the context of the epic with the most recently timestamped activity for that user. The returned `events` equal that epic's Event_Window and number at most 20, and `relatedTitles` number at most 10.
 
 **Validates: Requirements 9.2**
 
@@ -532,6 +603,24 @@ For any inference outcome, the emitted log line contains a hashed user identifie
 
 **Validates: Requirements 13.1, 13.2, 6.1**
 
+### Property 31: A newly registered intent is selected without other changes
+
+For any synthetic `IntentDefinition` appended to the registry whose score exceeds the scores of all other definitions on some `WindowFeatures`, `classify` returns a hypothesis with that definition's id and label, using its evidence and action rules, while the Feature Extractor, `renderPanelState` and `buildConfirmation` run unchanged on the result.
+
+**Validates: Requirements 17.1, 17.2, 17.3**
+
+### Property 32: Assessment validation accepts only well-formed input
+
+For any `AssessmentInput` and event window, `validateAssessment` returns `ok: true` if and only if the label has 1 to 80 characters, the confidence lies in `[0.0, 1.0]`, there are at most 5 evidence references that each resolve to an event in the window, each explanation has 1 to 200 characters, and each suggested action has a supported type with non-empty values. When it returns `ok: false`, the failures name every violated check.
+
+**Validates: Requirements 18.2, 18.4**
+
+### Property 33: Recording an assessment stores exactly the valid ones, and only for opted-in users
+
+For any user and any `AssessmentInput`, `recordIntentAssessment` stores a `Rovo_Assessment` with source `rovo_agent` under the assessment key if and only if the user is opted in, the window has at least 3 events and validation succeeds. In every other case the store is unchanged. A stored assessment never overwrites the stored rule-based hypothesis of the same epic.
+
+**Validates: Requirements 1.5, 18.3, 18.4, 18.7**
+
 ## Error Handling
 
 | Failure | Where | Handling |
@@ -543,7 +632,9 @@ For any inference outcome, the emitted log line contains a hashed user identifie
 | Jira REST API rejects an applied action | Apply flow | Return `{ kind: 'rejected', reason }`, show the reason, write no `AppliedAction`, keep the action retryable (Req 8.5). |
 | Replay without opt-in | Replay Command | Write nothing and return `opt_in_required` (Req 11.6). |
 | MCP tool without opt-in | MCP Tool | Return `{ ok: false, error: 'opt_in_required' }` (Req 10.3). |
-| Rovo agent without opt-in | Rovo Agent | Return an `opt_in_required` answer with opt-in instructions (Req 9.4). |
+| Rovo context action without opt-in | Rovo Agent | Return `kind: 'opt_in_required'` with opt-in instructions for the agent to relay (Req 9.4). |
+| Rovo record action without opt-in or with too little activity | Rovo Agent | Store nothing and return `opt_in_required` or `insufficient_data` (Req 1.5, 18.7). |
+| Rovo assessment fails validation | Rovo Agent | Store nothing and return `rejected` with one failure message per violated check (Req 18.4). |
 
 All error paths return typed result values instead of throwing, so the panel, the Rovo agent and the MCP tool can pattern-match on the outcome. An outermost handler catches truly unexpected exceptions and logs them with redaction (Property 30).
 
@@ -567,7 +658,9 @@ The properties run against in-memory fakes: a fake `Activity_Store`, a mocked Ji
 - Seed dataset: at least 12 events, and `classify` returns epic split with confidence of at least 0.6 on it (Req 11.1); timed replay sequencing with short injected delays (Req 11.5); replay without opt-in writes nothing (Req 11.6).
 - Panel flows: loading state (Req 7.2), error category with retry (Req 7.5), refresh (Req 7.6), graph-context notice (Req 7.7).
 - Apply flow: the Jira REST wiring and one stored `Applied_Action` per action type (Req 8.2, 8.4).
-- Rovo agent phrasing table (Req 9.1), the inference-on-miss path (Req 9.3), the grounding prompt constant (Req 9.6), and the MCP output shape (Req 10.1).
+- Rovo agent phrasing table (Req 9.1), the inference-on-miss path of the context action (Req 9.3), the grounding prompt constants for both actions including the apply-to-panel redirect and the untrusted-excerpt instruction (Req 9.5, 9.6, 18.8), and the MCP output shape (Req 10.1).
+- The initial registry contains exactly the epic-split definition followed by the blocker definition (Req 17.4), and the panel renders an assessment in its own labeled section (Req 7.8).
+- Manual check of the real agent: ask the deployed Rovo agent about the seeded epic and confirm that it calls `getIntentContext`, and that a recorded assessment appears in the panel. The agent's reasoning is not covered by automated tests.
 
 **Smoke checks on the manifest** (Req 6.2, 12.1, 12.2): no Forge Remote module, no `llm` module, no external fetch permission, and no secret-like strings in source (Req 6.1).
 
