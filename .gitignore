@@ -50,3 +50,5 @@ Thumbs.db
 
 
 /.forge/
+
+.kiro/specs/intent-flow/tasks.meta.json
