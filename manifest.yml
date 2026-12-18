@@ -7,6 +7,13 @@ modules:
       render: native
       title: Intent Flow
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:globalPage:
+    - key: intent-flow-global-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Intent Flow (debug)
   trigger:
     - key: activity-capture
       function: capture
