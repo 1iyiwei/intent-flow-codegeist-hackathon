@@ -22,7 +22,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - _Requirements: 6.1, 6.2, 12.1, 12.2_
 
 - [ ] 2. Implement shared types, storage and the Consent Manager
-  - [ ] 2.1 Define shared types and the storage adapter
+  - [x] 2.1 Define shared types and the storage adapter
     - Define `ActivityEvent` (with `epicKey`), `WindowFeatures`, `IntentHypothesis` (with `id`, `intentId`, a free-text `intentLabel`, a `source`, `findings` and `lacksJiraSnapshot`), `Finding`, `JiraSnapshot` and `ChildIssueSnapshot`, `EvidenceItem`, `SuggestedAction`, `ConsentRecord` and `AppliedAction` as plain JSON-serializable types with ISO 8601 string timestamps
     - Implement a storage interface with a Forge storage adapter and an in-memory fake for tests
     - _Requirements: 3.5, 5.9_

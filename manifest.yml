@@ -58,6 +58,7 @@ permissions:
     - read:jira-work
     - write:jira-work
     - read:confluence-content.summary
+    - storage:app
 app:
   runtime:
     name: nodejs26.x
