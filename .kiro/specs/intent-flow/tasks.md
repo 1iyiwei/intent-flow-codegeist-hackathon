@@ -7,7 +7,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 ## Tasks
 
 - [ ] 1. Set up the project and study notes
-  - [ ] 1.1 Create the Forge app scaffold in TypeScript
+  - [x] 1.1 Create the Forge app scaffold in TypeScript
     - Create the app with the Forge CLI and add placeholder modules for the Jira issue panel, Rovo agent, Rovo action and product triggers
     - Configure Vitest and fast-check with a 100-iteration default
     - Declare no Forge Remote module, no `llm` module and no external fetch permission, and add no Bitbucket or onboarding code
