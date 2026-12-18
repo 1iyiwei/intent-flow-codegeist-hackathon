@@ -1,6 +1,6 @@
 # Ideation
 
-[Google Gemini](https://share.google/aimode/HFz2GilM9k14MBml7)
+[Google Gemini](https://share.google/aimode/ld1h6O8djHuDJQB12)
 
 * * *
 I am considering joining either or both hackathons https://codegeist2026.devpost.com/ and https://ultra-fast-buildathon.fireworks.ai/
@@ -80,3 +80,57 @@ To make this doable in under a week while hitting bonus prize criteria for both 
 If you'd like to narrow this down into an actionable build plan for the next few days, let me know:
 * Which specific Atlassian workflow (e.g., Jira issue triage/splitting, Confluence spec authoring, or cross-tool developer handoffs) feels most compelling to prototype
 * Whether you want to keep the backend 100% inside Forge or use a Forge Remote server (e.g., Python/PyTorch) for the sequence/ML modeling
+
+* * * 
+What are typical user-side pain points around stalled work and handoffs for Atlassian Jira and Confluence? We can use this information to help decide what kinds of intents need to be derived.
+
+* * *
+The most costly bottlenecks in Jira and Confluence happen during "silent" state changes—when work is functionally blocked or handed off in reality, but the ticket status and documentation never get updated. Because developers and PMs treat updating Jira fields as administrative overhead, teams lose visibility until a deadline slips. [1] (https://community.atlassian.com/forums/discussion/3199063/how-to-identify-and-eliminate-bottlenecks-before-they-become-critical), [2] (https://shanicejones.com/jira-is-a-microcosm-of-whats-broken-in-software-development/), [3] (https://community.atlassian.com/forums/discussion/3138593/10-jira-status-anti-patterns-and-the-10-minute-fix-for-each), [4] (https://dev.to/mtzanida/jira-red-flags-hit-5-proven-responses-to-unblock-fast-cf1), [5] (https://dev.to/alina_chyzh_/why-developers-hate-jira-and-how-to-make-it-dev-friendly-again-67j), [6] (https://lsagileworks.com.br/articles/en/common-jira-workflow-mistakes-that-hide-delivery-risks.html)
+Below are the primary user-side pain points around stalled work and handoffs, paired with the exact implicit intents your ML/agentic system can infer from behavioral traces to solve them.
+
+1. "Silent" Handoffs (Assignee Bounces Without Context)
+
+- The Pain Point: Users reassign a ticket (e.g., from Dev to QA, or Dev to Security/Design) without changing the workflow status or leaving entry criteria—such as test steps, environment details, or what specifically needs review. The recipient opens the ticket with zero context, causing the task to sit untouched in a queue or bounce back repeatedly.
+- Behavioral Signals: Assignee change event + no accompanying status transition + short/empty comment or missing required handoff artifacts.
+- Inferred Implicit Intent: "I am handing this off to the next functional stage, but I didn't package the context."
+- Proactive Agent Action: Automatically infer the target stage (e.g., Ready for QA), synthesize a structured handoff checklist from recent commits/comments/linked Confluence specs, and prompt the sender with a 1-click "Post handoff summary & update status" card. [1] (https://community.atlassian.com/forums/discussion/3138593/10-jira-status-anti-patterns-and-the-10-minute-fix-for-each), [2] (https://community.atlassian.com/forums/discussion/3199063/how-to-identify-and-eliminate-bottlenecks-before-they-become-critical)
+
+2. Hidden Blockers & "Spinning in Circles"
+
+- The Pain Point: A ticket stays in In Progress for 7+ days without being marked Blocked. Often, the assignee has hit an unstated dependency, an unclear requirement, or a knowledge gap, and is silently searching Confluence or pinging teammates instead of escalating.
+- Behavioral Signals: Aging In Progress duration + repeated Confluence searches/page views without edits + cross-referencing older resolved tickets or commenting questions on a parent Epic.
+- Inferred Implicit Intent: "I am stuck on an undocumented dependency or ambiguous requirement and trying to unblock myself."
+- Proactive Agent Action: Surface the exact missing context (related Confluence paragraphs, past similar issues, and the domain expert who authored them) or offer to split the blocker into a tracked dependency ticket and suggest a "swarm" partner. [1] (https://dev.to/mtzanida/jira-red-flags-hit-5-proven-responses-to-unblock-fast-cf1)
+
+3. Confluence-to-Jira Drift (Spec Edits That Never Become Tasks)
+
+- The Pain Point: Product managers and engineers iterate heavily on a Confluence spec or meeting notes—changing edge cases, scope, or acceptance criteria—after Jira tickets have already been created. Developers build against stale ticket descriptions, leading to QA reopens and rework loops.
+- Behavioral Signals: High-frequency edits or comment threads on a linked Confluence page after child Jira issues have moved into In Progress or In Review.
+- Inferred Implicit Intent: "The product scope or technical design just shifted, invalidating active sprint work."
+- Proactive Agent Action: Diff the Confluence changes against the linked Jira issue descriptions, flag the specific tickets affected by scope drift, and draft updated acceptance criteria or new sub-tasks automatically. [1] (https://community.atlassian.com/forums/discussion/2957983/the-top-7-jira-workflow-challenges-and-how-time-in-status-solves-them), [2] (https://community.atlassian.com/forums/discussion/3199063/how-to-identify-and-eliminate-bottlenecks-before-they-become-critical)
+
+4. Review & Approval Limbo
+
+- The Pain Point: Work piles up in In Review or Waiting for Approval because reviewers lack context on urgency or scope, or multiple approvers wait on one another without clear ownership.
+- Behavioral Signals: Ticket enters In Review + high reviewer workload (many assigned reviews) + zero reviewer activity on the ticket or linked PR for >24–48 hours.
+- Inferred Implicit Intent: "This review is bottlenecked due to reviewer overload or missing review framing."
+- Proactive Agent Action: Generate an executive "TL;DR diff & risk summary" to lower the cognitive load for the reviewer, or recommend rotating the review to an available teammate with relevant file/component history. [1] (https://community.atlassian.com/forums/discussion/2957983/the-top-7-jira-workflow-challenges-and-how-time-in-status-solves-them), [2] (https://community.atlassian.com/forums/discussion/3199063/how-to-identify-and-eliminate-bottlenecks-before-they-become-critical), [3] (https://dev.to/mtzanida/jira-red-flags-hit-5-proven-responses-to-unblock-fast-cf1)
+
+5. Reopen & Ping-Pong Loops (Vague Exit Criteria)
+
+- The Pain Point: Tickets bounce repeatedly between In Progress → In Review / QA → Reopened because "Done" means different things to the developer, QA, and PM.
+- Behavioral Signals: Multiple backward transitions (Review/QA \(\rightarrow \) In Progress) on the same issue or cluster of issues within a sprint.
+- Inferred Implicit Intent: "There is a mismatch in acceptance criteria or missing pre-handoff verification."
+- Proactive Agent Action: Analyze the rejection comments across the loop, extract the missing verification criteria, and enforce a lightweight pre-handoff checklist before the next forward transition. [1] (https://community.atlassian.com/forums/discussion/2957983/the-top-7-jira-workflow-challenges-and-how-time-in-status-solves-them), [2] (https://community.atlassian.com/forums/discussion/3199063/how-to-identify-and-eliminate-bottlenecks-before-they-become-critical), [3] (https://www.youtube.com/watch?v=Q06kEuyA5qM&t=48)
+
+Summary Mapping for Your Prototype
+
+| **Observed Behavioral Trace** | **Inferred Latent Intent** | **Proactive System Intervention** |
+| --- | --- | --- |
+| Assignee changed, status unchanged, terse comment | Unstructured cross-role handoff | Auto-draft handoff brief + suggest status transition |
+| Long `In Progress` + repeated Confluence reads/searches | Unstated blocker / knowledge gap | Surface relevant docs/experts or draft blocker sub-task |
+| Confluence spec edited while linked Jira tickets are active | Silent scope creep / spec drift | Alert assignee + generate ticket diff / new sub-task |
+| `In Review` > 24h + overloaded assignee | Review queue bottleneck | Generate quick-review summary or suggest backup reviewer |
+
+Which 1 or 2 of these behavioral loops (for example, Confluence-to-Jira Spec Drift or Silent Handoffs & Hidden Blockers) would you like to center your demo around so we can design the exact event features, ML inference logic, and Forge + Fireworks architecture?
+
