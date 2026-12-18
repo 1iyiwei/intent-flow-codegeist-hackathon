@@ -8,6 +8,7 @@ The project is built by one person in a few days, so the design narrows scope ev
 
 - **One loop.** Every component serves the epic-split / unacknowledged-blocker loop on Jira epics. No Bitbucket, no onboarding copilot.
 - **A rules baseline over a registry of intents.** Baseline inference is a pure function from `Window_Features` to a hypothesis. Nothing is trained and the app calls no external model, so it costs nothing to run, is instant, and is deterministic, which makes it easy to test and to explain. Intents live in an `Intent_Registry` that the engine iterates, so the first release ships two intents and adding another is adding one entry (Requirement 17).
+- **State, not only events.** Stalled work produces no events, so a trigger-fed history cannot see it. The engine also reads the current statuses of the epic's child issues and measures how long the epic has been idle, and the blocker intent scores from those (Requirement 3.6).
 - **Forge-only, no egress, no billing.** All logic runs in Forge functions with Forge storage. The manifest declares no external fetch permission, no Forge LLMs module and no Forge Remote. The Forge LLMs API has no free allowance and bills the developer, so it is deliberately not used.
 - **The Rovo agent reasons, Forge validates.** The agent reads the features, the events and the rule-based result through a context action, answers in conversation, and may record its own assessment through a second action. Forge checks that assessment against the recorded events before storing it, and the panel shows it separately from the rule-based result (Requirement 18). The agent's model is the one Atlassian provides to Rovo agents, billed to the site's Rovo credits and not to the developer.
 - **Seeded demo.** A fresh install has no history, so a bundled `Seed_Dataset` and a `Replay_Command` populate the Issue Panel immediately, with a visible "Demo data" label.
@@ -15,7 +16,7 @@ The project is built by one person in a few days, so the design narrows scope ev
 
 Possible later upgrade, not part of this spec: an optional Forge LLM step that rewrites the intent label and action text. The pure scoring function would stay the source of truth.
 
-The design maps onto the 18 requirements in `requirements.md`. Requirements 12, 14, 15 and 16 are mostly manifest, repository and process constraints, so they are checked by smoke tests and a checklist rather than modeled as components.
+The design maps onto the 19 requirements in `requirements.md`. Requirements 12, 14, 15 and 16 are mostly manifest, repository and process constraints, so they are checked by smoke tests and a checklist rather than modeled as components.
 
 ## Architecture
 
@@ -27,6 +28,7 @@ graph TB
         CM[Consent Manager]
         FE[Feature Extractor]
         TGC[Teamwork Graph Client]
+        SNAP[Jira Snapshot Reader]
         IE[Inference Engine<br/>Intent Registry + Scoring Rules]
         Panel[Issue Panel<br/>Jira issue panel module]
         Rovo[Rovo Agent<br/>Context + Record actions]
@@ -48,6 +50,7 @@ graph TB
     IE --> CM
     IE --> FE --> Store
     IE --> TGC --> TWGraph
+    IE --> SNAP --> JiraREST
     IE --> Store
     Panel -- "apply action" --> JiraREST
     Replay --> CM
@@ -68,6 +71,7 @@ sequenceDiagram
     participant CM as Consent Manager
     participant FE as Feature Extractor
     participant TGC as Teamwork Graph Client
+    participant SNAP as Jira Snapshot Reader
     participant Store as Activity Store
 
     User->>Panel: open epic
@@ -76,7 +80,9 @@ sequenceDiagram
     alt not opted in
         IE-->>Panel: opt_in_required
     else opted in
-        IE->>FE: buildWindowFeatures(user, epicKey)
+        IE->>SNAP: readJiraSnapshot(epicKey)
+        SNAP-->>IE: child statuses, or errored flag
+        IE->>FE: buildWindowFeatures(user, epicKey, snapshot)
         FE->>Store: read Activity_Events
         FE-->>IE: Window_Features
         alt insufficient
@@ -155,10 +161,14 @@ interface WindowFeatures {
   delayedTransitionCount: number;
   childCommentCount: number;
   linkedPageEditCount: number;
+  idleMs: number;                     // now minus the newest event in the window
+  inProgressOver7dCount: number;      // from the Jira snapshot
+  inReviewOver5dCount: number;        // from the Jira snapshot
+  snapshotAvailable: boolean;
 }
 
 function buildEventWindow(events: ActivityEvent[], epicKey: string, now: Date): ActivityEvent[];
-function extractWindowFeatures(window: ActivityEvent[], epicKey: string): WindowFeatures;
+function extractWindowFeatures(window: ActivityEvent[], epicKey: string, snapshot: JiraSnapshot, now: Date): WindowFeatures;
 ```
 
 Definitions used by `extractWindowFeatures`:
@@ -167,7 +177,9 @@ Definitions used by `extractWindowFeatures`:
 - A transition is **delayed** when the gap since the previous event on the same artifact inside the window exceeds 3 days.
 - A **child comment** is an `issue_commented` event whose `artifactKey` differs from the epic key.
 - A **linked page edit** is a `page_updated` event in the window.
-- `insufficient` is true exactly when the window has fewer than 3 events.
+- `idleMs` is `now` minus the timestamp of the newest event in the window, and 0 when the window is empty and no snapshot is available.
+- `inProgressOver7dCount` and `inReviewOver5dCount` count the snapshot children whose flags are set.
+- `insufficient` is true exactly when the window has fewer than 3 events and the snapshot has no child that is In Progress or in a review status. A stalled epic with few events but stale children is therefore not insufficient.
 
 ### Teamwork Graph Client
 
@@ -179,6 +191,40 @@ function getRelatedArtifacts(epicKey: string): Promise<{ artifacts: RelatedArtif
 function selectRelatedTitles(artifacts: RelatedArtifact[]): string[]; // the 10 most recently updated titles
 ```
 
+### Jira Snapshot Reader
+
+Stalled work fires no events, so this reader looks at current state when an inference runs. It reads the child issues of the epic as the invoking user (`asUser()`).
+
+```typescript
+interface ChildIssueSnapshot {
+  key: string;
+  statusName: string;
+  statusCategory: 'new' | 'indeterminate' | 'done';   // 'indeterminate' is the In Progress category
+  inProgressOver7d: boolean;
+  inReviewOver5d: boolean;
+}
+interface JiraSnapshot { children: ChildIssueSnapshot[]; errored: boolean; }
+
+function readJiraSnapshot(epicKey: string): Promise<JiraSnapshot>;
+
+// Pure and independently testable: turns query results into the snapshot.
+function buildSnapshot(
+  children: { key: string; statusName: string; statusCategory: ChildIssueSnapshot['statusCategory'] }[],
+  staleInProgressKeys: Set<string>,
+  staleReviewKeys: Set<string>,
+): ChildIssueSnapshot[];
+```
+
+`readJiraSnapshot` makes at most three searches:
+
+1. `parent = <EPIC>`, returning the status and status category of up to 50 children.
+2. For the children in the In Progress category, `key in (...) AND NOT status CHANGED AFTER -7d`. The keys returned are the stale ones.
+3. For the children whose status name contains "review" (case-insensitive), `key in (...) AND NOT status CHANGED AFTER -5d`.
+
+It does not use `statusCategoryChangedDate`. That field changes only when the status category changes, so a move from In Progress to In Review inside the same category leaves it untouched (see [JRACLOUD-79646](https://jira.atlassian.com/browse/JRACLOUD-79646)). The JQL history operator `status CHANGED` sees every status change, and a [community post](https://community.atlassian.com/forums/discussion/3319619/in-progress-for-more-than-2-days-what-jql-can-answer-and-what-it-cant) recommends the `NOT status CHANGED AFTER` form for exact-status aging. Two details are unverified and must be checked on a real site: that `parent = <EPIC>` returns the children in both company-managed and team-managed projects, and the exact behavior of `NOT status CHANGED AFTER`. Any error returns `{ children: [], errored: true }`, and the engine continues with the snapshot counts at 0 (Requirement 3.8).
+
+The thresholds (7 days In Progress, 5 days in review) come from one practitioner article on aging-ticket red flags. They are constants and can be tuned.
+
 ### Intent Registry and Inference Engine
 
 The engine orchestrates one inference: consent check, feature extraction, related artifacts, scoring every registered intent, hypothesis construction, persistence. Everything specific to one intent lives in an `IntentDefinition`, and the engine only iterates the registry (Requirement 17). The scoring and construction steps are pure functions.
@@ -189,7 +235,8 @@ interface IntentDefinition {
   label: string;                                // shown in the panel and returned by the MCP tool
   score(f: WindowFeatures): number;             // pure, in [0.0, 1.0]
   selectEvidence(window: ActivityEvent[]): EvidenceItem[];   // at most 5, newest first
-  buildActions(ctx: { epicKey: string; features: WindowFeatures; relatedTitles: string[] }): SuggestedAction[];
+  selectFindings(snapshot: JiraSnapshot): Finding[];         // at most 5; empty for intents that ignore the snapshot
+  buildActions(ctx: { epicKey: string; features: WindowFeatures; relatedTitles: string[]; snapshot: JiraSnapshot }): SuggestedAction[];
 }
 
 // Order matters: it breaks ties (Requirement 5.2).
@@ -198,26 +245,29 @@ const INTENT_REGISTRY: IntentDefinition[] = [epicSplitIntent, unacknowledgedBloc
 
 Adding an intent is writing one more `IntentDefinition` and appending it to `INTENT_REGISTRY`. No other component names a specific intent. If a new intent needs signals that the features do not carry yet (for example assignee changes, issue links or page views), the work happens in Event Capture and the Feature Extractor: add optional fields to `ActivityEvent` and `WindowFeatures`. Existing intents keep working because they read only the fields they use.
 
-**Scoring rules of the initial registry.** With `cap(n, c) = min(n, c)` and `maxGapMs` the largest value in `timeGapsMs` (0 when empty):
+**Scoring rules of the initial registry.** With `cap(n, c) = min(n, c)`:
 
 ```
 splitScore   = 0.5 * cap(linkedPageEditCount, 3) / 3
              + 0.3 * cap(childCommentCount, 5) / 5
              + 0.2 * cap(countsByActionType.issue_updated, 5) / 5
 
-blockerScore = 0.5 * cap(delayedTransitionCount, 2) / 2
-             + 0.3 * cap(childCommentCount, 3) / 3
-             + 0.2 * (maxGapMs >= 3 days ? 1 : 0)
+blockerScore = 0.35 * cap(inProgressOver7dCount, 2) / 2
+             + 0.25 * min(idleMs / 7 days, 1)
+             + 0.20 * cap(delayedTransitionCount, 2) / 2
+             + 0.20 * cap(childCommentCount, 3) / 3
 ```
 
 Both scores lie in `[0.0, 1.0]` by construction, and each is non-decreasing in every feature that appears in it, which gives the monotonicity in Requirement 5.10. The engine scores every definition, selects the highest score, and breaks ties by registry order, which puts epic split first (Requirement 5.2). The weights are starting values and can be tuned, but they must keep the Seed_Dataset above the 0.6 threshold.
 
 **Evidence rules of the initial registry.** The engine takes events from the window whose action types are relevant to the selected intent (`page_updated`, `issue_commented`, `issue_updated` for epic split; `issue_transitioned`, `issue_commented` for blocker), sorted newest first, at most 5. When none are relevant it falls back to the 5 newest events. Each `EvidenceItem` carries `eventRef` and a templated one-sentence explanation per action type and intent.
 
+**Findings.** The blocker definition adds one finding for each child that has been In Progress for more than 7 days, at most 5, for example "KEY-12 has been In Progress for more than 7 days". The epic-split definition ignores the snapshot. Findings let the panel explain a score that comes from current state, which no event could show.
+
 **Action rules of the initial registry.**
 
 - Epic split: one `create_child_issues` action with up to 3 summaries of the form `Follow-up: <related title>` from the related titles, or `Split from <epicKey>: part N` when no titles are available.
-- Unacknowledged blocker: one `add_comment` action on the epic whose body states how many transitions were delayed and asks for a status update.
+- Unacknowledged blocker: one `add_comment` action on the epic whose body states how many child issues have been In Progress for more than 7 days and how long the epic has been idle, and asks for a status update.
 
 ```typescript
 interface IntentHypothesis {
@@ -228,12 +278,15 @@ interface IntentHypothesis {
   source: 'rules' | 'rovo_agent';
   confidence: number;             // 0.0 - 1.0; for rules it equals the selected score
   evidence: EvidenceItem[];       // <= 5; newest first for rules
+  findings: Finding[];            // <= 5; from the Jira snapshot; empty for Rovo assessments
   suggestedActions: SuggestedAction[];
   lacksGraphContext: boolean;
+  lacksJiraSnapshot: boolean;
   createdAt: string;
 }
 
 interface EvidenceItem { eventRef: string; explanation: string; seeded?: boolean; }
+interface Finding { issueKey: string; text: string; }
 
 type SuggestedAction =
   | { type: 'create_child_issues'; summaries: string[] }
@@ -256,12 +309,24 @@ function classify(
   f: WindowFeatures,
   epicKey: string,
   titles: string[],
-): Omit<IntentHypothesis, 'id' | 'createdAt' | 'lacksGraphContext'>;
+  snapshot: JiraSnapshot,
+): Omit<IntentHypothesis, 'id' | 'createdAt' | 'lacksGraphContext' | 'lacksJiraSnapshot'>;
 ```
 
 `add_issue_link` is a supported action type in the model, as the requirements list it. No registered intent produces it yet, but an agent assessment can.
 
 The engine measures its own duration for the log line (Requirement 13.1). Unexpected exceptions inside `requestInference` are caught, logged without excerpts, and returned as `{ kind: 'error', category: 'classification_error' }` (Requirement 5.11).
+
+### Candidate intents
+
+Optional additions to the registry, in priority order (Requirement 19). None is needed for submission, and each is one `IntentDefinition` plus, where noted, extra signals. The evidence behind them is uneven: the aging thresholds come from one practitioner article, and the rest are hypotheses from an AI-assisted survey of Jira pain points that need checking against real data.
+
+1. **Review limbo.** Signals: children in a review status for more than 5 days, plus idle time. It needs only the snapshot. Score sketch: `0.6 * cap(inReviewOver5dCount, 2) / 2 + 0.4 * min(idleMs / 7 days, 1)`. Action: a comment on the child that has waited longest, asking for the review status.
+2. **Spec drift.** Signals: edits to a linked Confluence page while at least one child is In Progress. It needs a reliable page-to-epic link, which the design resolves only on a best-effort basis today. The Teamwork Graph may help. Score sketch: `cap(linkedPageEditCount, 3) / 3`, gated on at least one In Progress child. Action: comments on up to 3 In Progress children naming the page. A refinement is to compare each edit time with the time the child entered In Progress.
+3. **Silent handoff.** Signals: an assignee change with no status transition and no comment of 40 or more characters on the same issue within 24 hours. It needs a new `issue_assigned` event type. The assigned trigger can fire alongside the updated trigger and double the event volume, so events are deduplicated by (issue, timestamp) across both. Action: a comment with a handoff checklist.
+4. **Reopen ping-pong.** Signals: two or more backward transitions on the same child, meaning a move from a review status or the Done category back to an In Progress or To Do category. It needs the changelog of up to 10 children. Action: a comment asking the participants to agree on acceptance criteria.
+
+Adding any of these touches only its own `IntentDefinition`, the optional feature fields it reads, and, for the third and fourth, the capture or snapshot code that supplies them.
 
 ### Issue Panel
 
@@ -285,7 +350,9 @@ interface HypothesisView {
   confidencePercent?: number;
   suggestedActions?: SuggestedAction[];       // omitted below the threshold
   evidenceRows: { actionType: string; artifactKey: string; timestamp: string; explanation: string; demoData: boolean }[];
+  findingRows: { issueKey: string; text: string }[];
   graphContextMissing?: boolean;
+  jiraSnapshotMissing?: boolean;
 }
 
 interface PanelViewModel {
@@ -294,7 +361,9 @@ interface PanelViewModel {
   confidencePercent?: number;
   suggestedActions?: SuggestedAction[];
   evidenceRows?: HypothesisView['evidenceRows'];
+  findingRows?: HypothesisView['findingRows'];
   graphContextMissing?: boolean;
+  jiraSnapshotMissing?: boolean;
   errorCategory?: string;
   assessment?: HypothesisView;                // separate section for a Rovo_Assessment (Requirement 7.8)
 }
@@ -384,7 +453,7 @@ Loads the bundled `Seed_Dataset` (at least 12 events), shifts timestamps so the 
 
 ### Learning Notes
 
-`LEARNING.md` has one section per Platform_Capability, each stating what it does, how Intent Flow uses it and a link to its official documentation (Requirement 16). Sections to write, each when its task is done: Forge functions and the manifest; Forge product triggers; Forge storage; UI Kit and the Jira issue panel module; the Jira REST API with `asUser()`; the Teamwork Graph API; Rovo agents and actions; MCP. A capability reported as Preview is marked as such. The Teamwork Graph API and the `rovo:mcp` and `rovo:skill` modules were described as Preview in an Atlassian community thread, so their status needs checking in the current docs when they are written up.
+`LEARNING.md` has one section per Platform_Capability, each stating what it does, how Intent Flow uses it and a link to its official documentation (Requirement 16). Sections to write, each when its task is done: Forge functions and the manifest; Forge product triggers; Forge storage; UI Kit and the Jira issue panel module; the Jira REST API with `asUser()` and the JQL history operators (including why `statusCategoryChangedDate` cannot see a status change inside one category); the Teamwork Graph API; Rovo agents and actions; MCP. A capability reported as Preview is marked as such. The Teamwork Graph API and the `rovo:mcp` and `rovo:skill` modules were described as Preview in an Atlassian community thread, so their status needs checking in the current docs when they are written up.
 
 ## Data Models
 
@@ -467,13 +536,13 @@ For any set of events across arbitrary artifacts, timestamps and epics, and any 
 
 ### Property 8: Window feature counts are internally consistent
 
-For any event window, the sum of `countsByActionType` equals the window length, `timeGapsMs` has length `window.length - 1` with non-negative values, extraction is deterministic for equal inputs, and `delayedTransitionCount`, `childCommentCount` and `linkedPageEditCount` equal counts from an independent reference implementation.
+For any event window, the sum of `countsByActionType` equals the window length, `timeGapsMs` has length `window.length - 1` with non-negative values, extraction is deterministic for equal inputs, `delayedTransitionCount`, `childCommentCount` and `linkedPageEditCount` equal counts from an independent reference implementation, `idleMs` equals `now` minus the newest event timestamp, and the two snapshot counts equal the number of flagged snapshot children.
 
 **Validates: Requirements 3.2, 3.3**
 
 ### Property 9: Insufficient flag matches window size
 
-For any event window, `extractWindowFeatures(window).insufficient` is `true` if and only if `window.length < 3`.
+For any event window and snapshot, `extractWindowFeatures(window, epicKey, snapshot, now).insufficient` is `true` if and only if `window.length < 3` and no snapshot child is In Progress or in a review status.
 
 **Validates: Requirements 3.4**
 
@@ -539,7 +608,7 @@ For any hypothesis with `confidence < 0.6`, `renderPanelState` returns `mode: 'l
 
 ### Property 20: Scores are monotonic in their features
 
-For any `WindowFeatures` and any increase of `delayedTransitionCount`, the score of the unacknowledged-blocker definition does not decrease. For any increase of `linkedPageEditCount`, the score of the epic-split definition does not decrease.
+For any `WindowFeatures` and any increase of `delayedTransitionCount`, `idleMs`, `inProgressOver7dCount` or `childCommentCount`, the score of the unacknowledged-blocker definition does not decrease. For any increase of `linkedPageEditCount`, the score of the epic-split definition does not decrease.
 
 **Validates: Requirements 5.10**
 
@@ -621,12 +690,31 @@ For any user and any `AssessmentInput`, `recordIntentAssessment` stores a `Rovo_
 
 **Validates: Requirements 1.5, 18.3, 18.4, 18.7**
 
+### Property 34: The snapshot maps query results exactly
+
+For any list of children, any set of keys returned by the staleness query for In Progress and any set returned by the staleness query for review, `buildSnapshot` sets `inProgressOver7d` on a child if and only if its status category is In Progress and its key is in the first set, sets `inReviewOver5d` if and only if its status name contains "review" ignoring case and its key is in the second set, and returns at most 50 children.
+
+**Validates: Requirements 3.6, 3.7**
+
+### Property 35: A failed snapshot degrades gracefully
+
+For any event window with at least 3 events and any snapshot reader failure, `requestInference` still returns a hypothesis built from the events, with `lacksJiraSnapshot` true and both snapshot counts 0.
+
+**Validates: Requirements 3.8**
+
+### Property 36: Findings name only contributing children
+
+For any snapshot, the findings of a hypothesis number at most 5, each names a child issue in the snapshot that has its staleness flag set, and are empty when the selected intent ignores the snapshot.
+
+**Validates: Requirements 5.12**
+
 ## Error Handling
 
 | Failure | Where | Handling |
 |---|---|---|
 | Storage write fails during event capture | Event Capture | Log with the event identifier and return normally, so no exception reaches the trigger runtime (Req 2.5). |
 | Teamwork Graph API errors or returns empty | Teamwork Graph Client | Return `errored: true` and an empty list. The engine continues with generic action summaries and sets `lacksGraphContext` (Req 4.3). |
+| Jira search for the snapshot fails | Jira Snapshot Reader | Return `errored: true` and no children. The engine sets the snapshot counts to 0 and `lacksJiraSnapshot`, and the panel shows a notice (Req 3.8, 7.9). |
 | Unexpected exception inside inference | Inference Engine | Catch, log without excerpts, return `{ kind: 'error', category: 'classification_error' }` (Req 5.11). The panel shows the category and a retry control (Req 7.5). |
 | Too few events | Inference Engine | Return `insufficient_data`. The panel says more activity is needed (Req 5.7). |
 | Jira REST API rejects an applied action | Apply flow | Return `{ kind: 'rejected', reason }`, show the reason, write no `AppliedAction`, keep the action retryable (Req 8.5). |
@@ -654,12 +742,13 @@ The properties run against in-memory fakes: a fake `Activity_Store`, a mocked Ji
 - Consent prompt content (Req 1.2) and the opt-in write (Req 1.3).
 - The storage-failure path of Event Capture with a failing storage mock (Req 2.5).
 - The Teamwork Graph client against a mocked HTTP client (Req 4.1).
+- The Jira Snapshot Reader against a mocked Jira client: the query sequence, the 50-child cap and the failure path (Req 3.6, 3.7, 3.8). A manual check on a real site confirms that `parent = <EPIC>` returns the children and that `NOT status CHANGED AFTER` flags the right issues.
 - Storing a hypothesis with a timestamp (Req 5.8) and the classification-error path (Req 5.11).
 - Seed dataset: at least 12 events, and `classify` returns epic split with confidence of at least 0.6 on it (Req 11.1); timed replay sequencing with short injected delays (Req 11.5); replay without opt-in writes nothing (Req 11.6).
 - Panel flows: loading state (Req 7.2), error category with retry (Req 7.5), refresh (Req 7.6), graph-context notice (Req 7.7).
 - Apply flow: the Jira REST wiring and one stored `Applied_Action` per action type (Req 8.2, 8.4).
 - Rovo agent phrasing table (Req 9.1), the inference-on-miss path of the context action (Req 9.3), the grounding prompt constants for both actions including the apply-to-panel redirect and the untrusted-excerpt instruction (Req 9.5, 9.6, 18.8), and the MCP output shape (Req 10.1).
-- The initial registry contains exactly the epic-split definition followed by the blocker definition (Req 17.4), and the panel renders an assessment in its own labeled section (Req 7.8).
+- The registry starts with the epic-split definition followed by the blocker definition and, with no candidate enabled, contains nothing else (Req 17.4), and the panel renders an assessment in its own labeled section (Req 7.8).
 - Manual check of the real agent: ask the deployed Rovo agent about the seeded epic and confirm that it calls `getIntentContext`, and that a recorded assessment appears in the panel. The agent's reasoning is not covered by automated tests.
 
 **Smoke checks on the manifest** (Req 6.2, 12.1, 12.2): no Forge Remote module, no `llm` module, no external fetch permission, and no secret-like strings in source (Req 6.1).

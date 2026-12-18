@@ -11,7 +11,8 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Create the app with the Forge CLI and add placeholder modules for the Jira issue panel, Rovo agent, Rovo action and product triggers
     - Configure Vitest and fast-check with a 100-iteration default
     - Declare no Forge Remote module, no `llm` module and no external fetch permission, and add no Bitbucket or onboarding code
-    - _Requirements: 6.2, 12.1, 12.2, 15.1, 15.3_
+    - Declare only the scopes the features need, starting with reading and writing Jira work, and confirm the exact scope names with `forge lint`
+    - _Requirements: 6.2, 6.3, 12.1, 12.2, 15.1, 15.3_
   - [ ] 1.2 Create the README and LEARNING.md skeletons
     - README sections: the single loop, architecture, setup steps, Replay_Command usage
     - LEARNING.md with a short intro and the section for Forge functions and the manifest, including what the manifest declares and a link to the official docs
@@ -22,7 +23,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 
 - [ ] 2. Implement shared types, storage and the Consent Manager
   - [ ] 2.1 Define shared types and the storage adapter
-    - Define `ActivityEvent` (with `epicKey`), `WindowFeatures`, `IntentHypothesis` (with `id`, `intentId`, a free-text `intentLabel` and a `source`), `EvidenceItem`, `SuggestedAction`, `ConsentRecord` and `AppliedAction` as plain JSON-serializable types with ISO 8601 string timestamps
+    - Define `ActivityEvent` (with `epicKey`), `WindowFeatures`, `IntentHypothesis` (with `id`, `intentId`, a free-text `intentLabel`, a `source`, `findings` and `lacksJiraSnapshot`), `Finding`, `JiraSnapshot` and `ChildIssueSnapshot`, `EvidenceItem`, `SuggestedAction`, `ConsentRecord` and `AppliedAction` as plain JSON-serializable types with ISO 8601 string timestamps
     - Implement a storage interface with a Forge storage adapter and an in-memory fake for tests
     - _Requirements: 3.5, 5.9_
   - [ ] 2.2 Implement the Consent Manager
@@ -65,7 +66,8 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ] 4.1 Implement `buildEventWindow` and `extractWindowFeatures`
     - Select events with the epic's `epicKey`, limited to the last 20 events or last 7 days, whichever yields fewer
     - Compute counts per action type, time gaps, delayed transitions (gap of more than 3 days since the previous event on the same artifact), child-issue comments and linked page edits
-    - Set `insufficient` when the window has fewer than 3 events
+    - Take the snapshot and the current time as inputs, and compute `idleMs` and the two snapshot counts
+    - Set `insufficient` when the window has fewer than 3 events and the snapshot has no In Progress or review child
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
   - [ ]* 4.2 Write property test for window selection
     - **Property 7: Event window selection is bounded and related**
@@ -90,17 +92,17 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Implement `selectRelatedTitles` returning the 10 most recently updated titles
     - _Requirements: 4.1, 4.2, 4.3_
   - [ ] 6.2 Implement the Intent Registry and the initial scoring rules
-    - Define `IntentDefinition` and `INTENT_REGISTRY` containing the epic-split definition followed by the unacknowledged-blocker definition, each with the score formula from the design
+    - Define `IntentDefinition` and `INTENT_REGISTRY` containing the epic-split definition followed by the unacknowledged-blocker definition, each with the score formula from the design, including idle time and aging children in the blocker score
     - Implement `selectIntent` over any registry, choosing the highest score and the earliest registry entry on ties
     - Keep every intent-specific rule inside the definitions, so no other code names an intent
     - _Requirements: 5.1, 5.2, 5.4, 5.10, 17.1, 17.4_
   - [ ] 6.3 Implement evidence, action construction and `classify`
-    - Implement `selectEvidence` and `buildActions` for both definitions: at most 5 evidence items, newest first, with templated explanations; a `create_child_issues` action from related titles (or generic summaries) for epic split, and an `add_comment` action for the blocker intent
-    - Implement `classify` over the registry, setting `source` to rules
-    - _Requirements: 4.2, 4.3, 5.3, 5.4, 5.5, 5.6, 17.1_
+    - Implement `selectEvidence`, `selectFindings` and `buildActions` for both definitions: at most 5 evidence items, newest first, with templated explanations; at most 5 findings naming stale child issues for the blocker intent; a `create_child_issues` action from related titles (or generic summaries) for epic split, and an `add_comment` action for the blocker intent that cites the stale children and the idle time
+    - Implement `classify` over the registry and the snapshot, setting `source` to rules
+    - _Requirements: 4.2, 4.3, 5.3, 5.4, 5.5, 5.6, 5.12, 17.1_
   - [ ] 6.4 Implement `requestInference`
-    - Check consent first, return `insufficient_data` when features are insufficient, set `lacksGraphContext`, store each hypothesis with its id and creation time, and catch unexpected errors as `classification_error`
-    - _Requirements: 1.5, 3.4, 4.3, 5.1, 5.7, 5.8, 5.11_
+    - Check consent first, read the Jira snapshot before deciding whether the features are insufficient, return `insufficient_data` when they are, set `lacksGraphContext` and `lacksJiraSnapshot`, store each hypothesis with its id and creation time, and catch unexpected errors as `classification_error`
+    - _Requirements: 1.5, 3.4, 3.8, 4.3, 5.1, 5.7, 5.8, 5.11_
   - [ ] 6.5 Implement redacted logging
     - Log a hashed user identifier, epic key, outcome and duration, and never log activity excerpts
     - _Requirements: 6.1, 13.1, 13.2_
@@ -147,6 +149,20 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 6.19 Write property test for registry extensibility
     - **Property 31: A newly registered intent is selected without other changes**
     - **Validates: Requirements 17.1, 17.2, 17.3**
+  - [ ] 6.20 Implement the Jira Snapshot Reader
+    - Implement `readJiraSnapshot` with at most three searches: the epic's children (up to 50) with status and category, then one `NOT status CHANGED AFTER -7d` query for the In Progress children and one `-5d` query for the review children
+    - Implement the pure `buildSnapshot`, and return `{ children: [], errored: true }` on any error
+    - Verify on a real Jira site that `parent = <EPIC>` returns the children and that the staleness queries flag the right issues, and record the result in LEARNING.md
+    - _Requirements: 3.6, 3.7, 3.8_
+  - [ ]* 6.21 Write property test for the snapshot mapping
+    - **Property 34: The snapshot maps query results exactly**
+    - **Validates: Requirements 3.6, 3.7**
+  - [ ]* 6.22 Write property test for graceful degradation
+    - **Property 35: A failed snapshot degrades gracefully**
+    - **Validates: Requirements 3.8**
+  - [ ]* 6.23 Write property test for findings
+    - **Property 36: Findings name only contributing children**
+    - **Validates: Requirements 5.12**
 
 - [ ] 7. Checkpoint: inference path
   - Ensure all tests pass, ask the user if questions arise.
@@ -154,12 +170,12 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 - [ ] 8. Implement the Issue Panel and one-click apply
   - [ ] 8.1 Implement `renderHypothesis` and `renderPanelState`
     - Produce view models for the consent prompt, loading, confident, low-confidence, insufficient and error states
-    - Omit suggested actions below the 0.6 threshold, include the graph-context notice flag, and mark seeded evidence as demo data
+    - Omit suggested actions below the 0.6 threshold, include the graph-context and Jira-snapshot notice flags, list findings next to the evidence, and mark seeded evidence as demo data
     - Render a stored Rovo assessment through the same `renderHypothesis` function as a separate view labeled with its source and creation time
     - Take the intent label from the hypothesis, with no separate list of labels in the panel
-    - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 11.4, 17.3_
+    - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 7.9, 11.4, 17.3_
   - [ ] 8.2 Build the Issue Panel UI and resolvers
-    - Render the consent prompt, loading indicator, "Why I think this" section, error category with retry, refresh, the graph-context notice, the replay control, and the separate Rovo assessment section
+    - Render the consent prompt, loading indicator, "Why I think this" section, error category with retry, refresh, the graph-context and Jira-snapshot notices, the replay control, and the separate Rovo assessment section
     - Wire opt-in, opt-out, inference, refresh, apply and replay to resolvers
     - _Requirements: 1.2, 1.3, 1.4, 7.2, 7.5, 7.6, 11.6_
   - [ ] 8.3 Implement the apply flow
@@ -188,7 +204,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Cover loading, error category and retry, refresh, the graph-context notice, one stored `Applied_Action` per action type, and Jira REST execution against a mocked client
     - _Requirements: 7.2, 7.5, 7.6, 7.7, 8.2, 8.4, 8.5_
   - [ ] 8.11 Write the UI Kit, issue panel and Jira REST sections of LEARNING.md
-    - Cover what UI Kit and the issue panel module are, what `asUser()` does for the Jira REST call, and the official docs links
+    - Cover what UI Kit and the issue panel module are, what `asUser()` does for the Jira REST call, the JQL history operators and why `statusCategoryChangedDate` cannot see a status change inside one category, and the official docs links
     - _Requirements: 16.2, 16.3, 16.5_
 
 - [ ] 9. Implement the seeded demo and Replay Command
@@ -232,7 +248,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - **Property 26: MCP output matches the Issue Panel's underlying data**
     - **Validates: Requirements 10.2**
   - [ ]* 10.6 Write unit tests for phrasing, grounding and MCP shape
-    - Cover the phrasing table, the no-stored-hypothesis path, the grounding prompt constants for both actions including the apply redirect and the untrusted-excerpt instruction, the registry contents, and the MCP output shape
+    - Cover the phrasing table, the no-stored-hypothesis path, the grounding prompt constants for both actions including the apply redirect and the untrusted-excerpt instruction, the registry contents (the two initial definitions and no others when no candidate is enabled), and the MCP output shape
     - _Requirements: 9.1, 9.3, 9.5, 9.6, 10.1, 17.4, 18.8_
   - [ ] 10.7 Write the Rovo and MCP sections of LEARNING.md
     - Cover what Rovo agents, actions and the MCP integration are, how this app uses them, and the official docs links
@@ -272,11 +288,30 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Confirm LEARNING.md has a section for every capability the app uses, and check the repository against the submission checklist
     - _Requirements: 14.2, 16.1, 16.2, 16.3, 16.4, 16.5_
 
+- [ ] 13. Add candidate intents (optional, in priority order)
+  - [ ]* 13.1 Add the review-limbo intent
+    - Add the `IntentDefinition` with the score from the design, a finding for each stale review child, and an add-comment action on the child that has waited longest
+    - _Requirements: 19.1, 17.2_
+  - [ ]* 13.2 Add the spec-drift intent
+    - Add the `IntentDefinition` gated on at least one In Progress child, with add-comment actions on up to 3 In Progress children naming the edited page
+    - Check how reliably page edits can be linked to the epic on a real site, and use the Teamwork Graph links if capture alone is not enough
+    - _Requirements: 19.2, 17.2_
+  - [ ]* 13.3 Add the silent-handoff intent
+    - Capture assignee changes as `issue_assigned` events, deduplicating across the assigned and updated triggers by issue and timestamp, then add the `IntentDefinition` and its checklist comment action
+    - _Requirements: 19.3, 2.4, 17.2_
+  - [ ]* 13.4 Add the reopen-ping-pong intent
+    - Count backward status transitions from the changelog of up to 10 children in the Snapshot Reader, then add the `IntentDefinition` and its comment action
+    - _Requirements: 19.4, 17.2_
+  - [ ]* 13.5 Write unit tests for each enabled candidate
+    - Cover the score, the findings and the action of each candidate that was added, and the registry order
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 17.4_
+
 ## Notes
 
 - Tasks marked `*` are optional. Skipping them leaves the app complete but untested by property tests. Two of them are stretch goals for a solo build: the timed replay (9.3) and the MCP tool (10.2). Skipping 10.2 gives up the MCP bonus track.
 - Intents are data. Adding one later means writing an `IntentDefinition` and, if it needs new signals, extending the event fields and the features. Candidate intents and signals (assignee changes, issue links, page views) are in the design's discussion of the registry.
 - The Rovo agent layer (10.1 and 10.8) is built after the baseline works. If time runs short, the app is still complete without 10.8, but it then gives up the agent-decision story.
+- Task 13 holds the candidate intents in priority order. Decide which to build later, based on progress and time. The app is complete without any of them (Requirement 19.5).
 - Each property test task maps to exactly one design property and runs against in-memory fakes with no real network call.
 - Requirements 12, 14, 15 and 16 are checked by the manifest smoke test and by the checklist in tasks 12.2 to 12.4.
 - If you later want an LLM-written label, add a Forge LLMs call as a separate feature. It is billed to the developer and has no free allowance, so it is out of this plan.
@@ -288,15 +323,16 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   "waves": [
     { "id": 0, "tasks": ["1.1"] },
     { "id": 1, "tasks": ["1.2", "1.3", "2.1"] },
-    { "id": 2, "tasks": ["2.2", "4.1", "6.1", "6.2", "6.5", "9.1"] },
+    { "id": 2, "tasks": ["2.2", "4.1", "6.1", "6.2", "6.5", "6.20", "9.1"] },
     { "id": 3, "tasks": ["2.3", "2.4", "2.5", "3.1", "4.2", "4.3", "4.4", "4.5", "6.3", "6.9", "6.14", "6.16"] },
-    { "id": 4, "tasks": ["3.2", "3.3", "3.4", "3.5", "3.6", "6.4", "6.6", "6.7", "6.8", "6.12", "6.13", "6.18", "6.19", "9.2"] },
-    { "id": 5, "tasks": ["5", "6.10", "6.11", "6.15", "6.17", "8.1", "8.3", "9.3", "9.4", "9.5", "10.1", "10.2"] },
-    { "id": 6, "tasks": ["7", "8.2", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "9.6", "10.4", "10.5", "10.6", "10.8"] },
-    { "id": 7, "tasks": ["8.10", "8.11", "10.3", "10.7", "10.9", "10.10", "10.11", "12.1"] },
-    { "id": 8, "tasks": ["11", "12.2"] },
-    { "id": 9, "tasks": ["12.3"] },
-    { "id": 10, "tasks": ["12.4"] }
+    { "id": 4, "tasks": ["3.2", "3.3", "3.4", "3.5", "3.6", "6.4", "6.6", "6.7", "6.8", "6.12", "6.13", "6.18", "6.19", "6.21", "9.2"] },
+    { "id": 5, "tasks": ["5", "6.10", "6.11", "6.15", "6.17", "6.22", "6.23", "8.1", "8.3", "9.3", "9.4", "9.5", "10.1", "10.2"] },
+    { "id": 6, "tasks": ["7", "8.2", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "9.6", "10.4", "10.5", "10.6", "10.8", "13.1"] },
+    { "id": 7, "tasks": ["8.10", "8.11", "10.3", "10.7", "10.9", "10.10", "10.11", "12.1", "13.2"] },
+    { "id": 8, "tasks": ["11", "12.2", "13.3"] },
+    { "id": 9, "tasks": ["12.3", "13.4"] },
+    { "id": 10, "tasks": ["13.5"] },
+    { "id": 11, "tasks": ["12.4"] }
   ]
 }
 ```
