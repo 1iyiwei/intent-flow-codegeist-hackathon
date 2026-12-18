@@ -1,0 +1,27 @@
+{
+  "name": "intent-flow",
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/bridge": "7.5.1-next.6",
+    "@forge/react": "12.6.2-next.1",
+    "@forge/resolver": "2.0.2",
+    "react": "^18.2.0"
+  },
+  "description": "Infers implicit Jira intent from activity and suggests next steps (Codegeist 2026).",
+  "devDependencies": {
+    "@fast-check/vitest": "^0.6.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.33",
+    "fast-check": "^5.0.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
