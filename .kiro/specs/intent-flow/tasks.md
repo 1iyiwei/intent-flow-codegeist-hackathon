@@ -6,14 +6,14 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 
 ## Tasks
 
-- [ ] 1. Set up the project and study notes
+- [x] 1. Set up the project and study notes
   - [x] 1.1 Create the Forge app scaffold in TypeScript
     - Create the app with the Forge CLI and add placeholder modules for the Jira issue panel, Rovo agent, Rovo action and product triggers
     - Configure Vitest and fast-check with a 100-iteration default
     - Declare no Forge Remote module, no `llm` module and no external fetch permission, and add no Bitbucket or onboarding code
     - Declare only the scopes the features need, starting with reading and writing Jira work, and confirm the exact scope names with `forge lint`
     - _Requirements: 6.2, 6.3, 12.1, 12.2, 15.1, 15.3_
-  - [ ] 1.2 Create the README and LEARNING.md skeletons
+  - [x] 1.2 Create the README and LEARNING.md skeletons
     - README sections: the single loop, architecture, setup steps, Replay_Command usage
     - LEARNING.md with a short intro and the section for Forge functions and the manifest, including what the manifest declares and a link to the official docs
     - _Requirements: 14.2, 16.1, 16.2, 16.3, 16.5_
