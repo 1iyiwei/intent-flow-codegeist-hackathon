@@ -63,23 +63,23 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Cover what product event triggers are, which payload fields this app reads, and the official docs link
     - _Requirements: 16.2, 16.3, 16.5_
 
-- [ ] 4. Implement the Feature Extractor
-  - [ ] 4.1 Implement `buildEventWindow` and `extractWindowFeatures`
+- [x] 4. Implement the Feature Extractor
+  - [x] 4.1 Implement `buildEventWindow` and `extractWindowFeatures`
     - Select events with the epic's `epicKey`, limited to the last 20 events or last 7 days, whichever yields fewer
     - Compute counts per action type, time gaps, delayed transitions (gap of more than 3 days since the previous event on the same artifact), child-issue comments and linked page edits
     - Take the snapshot and the current time as inputs, and compute `idleMs` and the two snapshot counts
     - Set `insufficient` when the window has fewer than 3 events and the snapshot has no In Progress or review child
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
-  - [ ]* 4.2 Write property test for window selection
+  - [x]* 4.2 Write property test for window selection
     - **Property 7: Event window selection is bounded and related**
     - **Validates: Requirements 3.1**
-  - [ ]* 4.3 Write property test for feature consistency
+  - [x]* 4.3 Write property test for feature consistency
     - **Property 8: Window feature counts are internally consistent**
     - **Validates: Requirements 3.2, 3.3**
-  - [ ]* 4.4 Write property test for the insufficient flag
+  - [x]* 4.4 Write property test for the insufficient flag
     - **Property 9: Insufficient flag matches window size**
     - **Validates: Requirements 3.4**
-  - [ ]* 4.5 Write property test for the Window_Features round trip
+  - [x]* 4.5 Write property test for the Window_Features round trip
     - **Property 6: Window_Features JSON round trip**
     - **Validates: Requirements 3.5**
 

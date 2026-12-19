@@ -175,7 +175,7 @@ interface WindowFeatures {
   snapshotAvailable: boolean;
 }
 
-function buildEventWindow(events: ActivityEvent[], epicKey: string, now: Date): ActivityEvent[];
+function buildEventWindow(events: ActivityEvent[], epicKey: string): ActivityEvent[];
 function extractWindowFeatures(window: ActivityEvent[], epicKey: string, snapshot: JiraSnapshot, now: Date): WindowFeatures;
 ```
 
@@ -185,7 +185,7 @@ Definitions used by `extractWindowFeatures`:
 - A transition is **delayed** when the gap since the previous event on the same artifact inside the window exceeds 3 days.
 - A **child comment** is an `issue_commented` event whose `artifactKey` differs from the epic key.
 - A **linked page edit** is a `page_updated` event in the window. These come from the Page Edit Reader, or from the replay seed data, never from a trigger. The inference merges them with the stored events before calling `buildEventWindow`.
-- `idleMs` is `now` minus the timestamp of the newest event in the window, and 0 when the window is empty and no snapshot is available.
+- `idleMs` is `now` minus the timestamp of the newest event in the window, never below 0, and 0 when the window is empty because there is nothing to measure from. The snapshot counts carry the signal for an epic with no recorded activity.
 - `inProgressOver7dCount` and `inReviewOver5dCount` count the snapshot children whose flags are set.
 - `insufficient` is true exactly when the window has fewer than 3 events and the snapshot has no child that is In Progress or in a review status. A stalled epic with few events but stale children is therefore not insufficient.
 
