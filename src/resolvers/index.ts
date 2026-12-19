@@ -22,14 +22,19 @@ function epicKeyOf(request: Request): unknown {
   return typeof fromContext === 'string' ? fromContext : request.payload?.epicKey;
 }
 
+/** The runtime knows the site, so page links to other sites can be ignored. */
+function runtimeFor(request: Request) {
+  return createRuntime(request.context?.siteUrl);
+}
+
 resolver.define('getPanel', (request) =>
-  loadPanel(createRuntime(), accountOf(request), epicKeyOf(request), { refresh: request.payload?.refresh === true }),
+  loadPanel(runtimeFor(request), accountOf(request), epicKeyOf(request), { refresh: request.payload?.refresh === true }),
 );
-resolver.define('optIn', (request) => optIn(createRuntime(), accountOf(request), epicKeyOf(request)));
-resolver.define('optOut', (request) => optOut(createRuntime(), accountOf(request), epicKeyOf(request)));
-resolver.define('replay', (request) => replayDemo(createRuntime(), accountOf(request), epicKeyOf(request)));
+resolver.define('optIn', (request) => optIn(runtimeFor(request), accountOf(request), epicKeyOf(request)));
+resolver.define('optOut', (request) => optOut(runtimeFor(request), accountOf(request), epicKeyOf(request)));
+resolver.define('replay', (request) => replayDemo(runtimeFor(request), accountOf(request), epicKeyOf(request)));
 resolver.define('apply', (request) =>
-  applyAction(createRuntime(), accountOf(request), epicKeyOf(request), request.payload?.source, request.payload?.actionIndex),
+  applyAction(runtimeFor(request), accountOf(request), epicKeyOf(request), request.payload?.source, request.payload?.actionIndex),
 );
 
 export const handler = resolver.getDefinitions();
