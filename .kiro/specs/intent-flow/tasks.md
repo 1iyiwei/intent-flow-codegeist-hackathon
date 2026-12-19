@@ -21,45 +21,45 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Assert that the manifest has no Forge Remote, no `llm` module and no external fetch permission, and that source files contain no secret-like strings
     - _Requirements: 6.1, 6.2, 12.1, 12.2_
 
-- [ ] 2. Implement shared types, storage and the Consent Manager
+- [x] 2. Implement shared types, storage and the Consent Manager
   - [x] 2.1 Define shared types and the storage adapter
     - Define `ActivityEvent` (with `epicKey`), `WindowFeatures`, `IntentHypothesis` (with `id`, `intentId`, a free-text `intentLabel`, a `source`, `findings` and `lacksJiraSnapshot`), `Finding`, `JiraSnapshot` and `ChildIssueSnapshot`, `EvidenceItem`, `SuggestedAction`, `ConsentRecord` and `AppliedAction` as plain JSON-serializable types with ISO 8601 string timestamps
     - Implement a storage interface with a Forge storage adapter and an in-memory fake for tests
     - _Requirements: 3.5, 5.9_
-  - [ ] 2.2 Implement the Consent Manager
+  - [x] 2.2 Implement the Consent Manager
     - Implement `getConsent`, `isOptedIn`, `optIn` and `optOut`
     - `optOut` writes the opt-out record, then deletes only that user's events, hypotheses and assessments, and completes within 5 seconds
     - Keep the consent prompt text as one constant that states the recorded action types, the storage location and that no data leaves the Atlassian platform
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
-  - [ ]* 2.3 Write property test for opt-out erasure
+  - [x]* 2.3 Write property test for opt-out erasure
     - **Property 3: Opt-out erases user data**
     - **Validates: Requirements 1.4**
-  - [ ]* 2.4 Write unit tests for the opt-in path and prompt content
+  - [x]* 2.4 Write unit tests for the opt-in path and prompt content
     - _Requirements: 1.2, 1.3_
-  - [ ] 2.5 Write the Forge storage section of LEARNING.md
+  - [x] 2.5 Write the Forge storage section of LEARNING.md
     - Cover what Forge storage is, the key layout this app uses, and the official docs link
     - _Requirements: 16.2, 16.3, 16.5_
 
-- [ ] 3. Implement Event Capture
-  - [ ] 3.1 Implement trigger handlers and event storage
+- [x] 3. Implement Event Capture
+  - [x] 3.1 Implement trigger handlers and event storage
     - Register triggers for issue updated and issue commented only, and derive transitions from the `status` item in the updated event's changelog
     - Remove the Confluence page trigger from the manifest, because it runs in the Confluence installation and cannot reach the Jira-side store
     - Resolve `epicKey` from the trigger payload, and use `null` when it cannot be resolved
     - Drop events for users without opt-in, truncate excerpts to 280 characters, deduplicate on user, action type, artifact key and timestamp, and prune to the newest 200 events
     - Log storage failures with the event identifier and return normally
     - _Requirements: 1.1, 2.1, 2.2, 2.3, 2.4, 2.5_
-  - [ ]* 3.2 Write property test for no capture without opt-in
+  - [x]* 3.2 Write property test for no capture without opt-in
     - **Property 1: No event capture without opt-in**
     - **Validates: Requirements 1.1**
-  - [ ]* 3.3 Write property test for dedup and the 200-event cap
+  - [x]* 3.3 Write property test for dedup and the 200-event cap
     - **Property 4: Storing events respects dedup and the 200-event cap**
     - **Validates: Requirements 2.3, 2.4**
-  - [ ]* 3.4 Write property test for excerpt truncation
+  - [x]* 3.4 Write property test for excerpt truncation
     - **Property 5: Excerpt truncation bound**
     - **Validates: Requirements 2.2**
-  - [ ]* 3.5 Write unit test for the storage-failure path
+  - [x]* 3.5 Write unit test for the storage-failure path
     - _Requirements: 2.5_
-  - [ ] 3.6 Write the Forge product triggers section of LEARNING.md
+  - [x] 3.6 Write the Forge product triggers section of LEARNING.md
     - Cover what product event triggers are, which payload fields this app reads, and the official docs link
     - _Requirements: 16.2, 16.3, 16.5_
 
@@ -83,7 +83,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - **Property 6: Window_Features JSON round trip**
     - **Validates: Requirements 3.5**
 
-- [ ] 5. Checkpoint: consent, capture and features
+- [x] 5. Checkpoint: consent, capture and features
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Implement the Inference Engine
@@ -92,52 +92,52 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Return an empty list with `errored: true` on any error or empty result instead of throwing
     - Implement `selectRelatedTitles` returning the 10 most recently updated titles
     - _Requirements: 4.1, 4.2, 4.3_
-  - [ ] 6.2 Implement the Intent Registry and the initial scoring rules
+  - [x] 6.2 Implement the Intent Registry and the initial scoring rules
     - Define `IntentDefinition` and `INTENT_REGISTRY` containing the epic-split definition followed by the unacknowledged-blocker definition, each with the score formula from the design, including idle time and aging children in the blocker score
     - Implement `selectIntent` over any registry, choosing the highest score and the earliest registry entry on ties
     - Keep every intent-specific rule inside the definitions, so no other code names an intent
     - _Requirements: 5.1, 5.2, 5.4, 5.10, 17.1, 17.4_
-  - [ ] 6.3 Implement evidence, action construction and `classify`
+  - [x] 6.3 Implement evidence, action construction and `classify`
     - Implement `selectEvidence`, `selectFindings` and `buildActions` for both definitions: at most 5 evidence items, newest first, with templated explanations; at most 5 findings naming stale child issues for the blocker intent; a `create_child_issues` action from related titles (or generic summaries) for epic split, and an `add_comment` action for the blocker intent that cites the stale children and the idle time
     - Implement `classify` over the registry and the snapshot, setting `source` to rules
     - _Requirements: 4.2, 4.3, 5.3, 5.4, 5.5, 5.6, 5.12, 17.1_
-  - [ ] 6.4 Implement `requestInference`
+  - [x] 6.4 Implement `requestInference`
     - Check consent first, read the Jira snapshot and the linked page edits before deciding whether the features are insufficient, return `insufficient_data` when they are, set `lacksGraphContext` and `lacksJiraSnapshot`, store each hypothesis with its id and creation time, and catch unexpected errors as `classification_error`
     - _Requirements: 1.5, 3.4, 3.8, 4.3, 5.1, 5.7, 5.8, 5.11_
-  - [ ] 6.5 Implement redacted logging
+  - [x] 6.5 Implement redacted logging
     - Log a hashed user identifier, epic key, outcome and duration, and never log activity excerpts
     - _Requirements: 6.1, 13.1, 13.2_
-  - [ ]* 6.6 Write property test for related artifact selection
+  - [x]* 6.6 Write property test for related artifact selection
     - **Property 10: Related artifact selection is bounded and most-recent**
     - **Validates: Requirements 4.2**
-  - [ ]* 6.7 Write property test for confidence and evidence references
+  - [x]* 6.7 Write property test for confidence and evidence references
     - **Property 11: Confidence equals the selected score and lies in range**
     - **Validates: Requirements 5.1, 5.4**
-  - [ ]* 6.8 Write property test for determinism
+  - [x]* 6.8 Write property test for determinism
     - **Property 12: Classification is deterministic**
     - **Validates: Requirements 5.3**
-  - [ ]* 6.9 Write property test for intent selection
+  - [x]* 6.9 Write property test for intent selection
     - **Property 13: The highest score wins and ties go to the first registry entry**
     - **Validates: Requirements 5.1, 5.2**
-  - [ ]* 6.10 Write property test for insufficient features
+  - [x]* 6.10 Write property test for insufficient features
     - **Property 14: Insufficient features produce no hypothesis**
     - **Validates: Requirements 3.4, 5.7**
-  - [ ]* 6.11 Write property test for the Intent_Hypothesis round trip
+  - [x]* 6.11 Write property test for the Intent_Hypothesis round trip
     - **Property 15: Intent_Hypothesis JSON round trip**
     - **Validates: Requirements 5.9**
-  - [ ]* 6.12 Write property test for suggested actions
+  - [x]* 6.12 Write property test for suggested actions
     - **Property 16: Suggested actions are well formed for the selected intent**
     - **Validates: Requirements 5.6**
-  - [ ]* 6.13 Write property test for evidence bounds and order
+  - [x]* 6.13 Write property test for evidence bounds and order
     - **Property 29: Evidence is bounded and ordered newest first**
     - **Validates: Requirements 5.5**
-  - [ ]* 6.14 Write property test for log redaction
+  - [x]* 6.14 Write property test for log redaction
     - **Property 30: Inference log lines are complete and redacted**
     - **Validates: Requirements 13.1, 13.2, 6.1**
-  - [ ]* 6.15 Write property test for the opt-in gate on inference
+  - [x]* 6.15 Write property test for the opt-in gate on inference
     - **Property 2: No hypothesis without opt-in**
     - **Validates: Requirements 1.5**
-  - [ ]* 6.16 Write property test for score monotonicity
+  - [x]* 6.16 Write property test for score monotonicity
     - **Property 20: Scores are monotonic in their features**
     - **Validates: Requirements 5.10**
   - [ ]* 6.17 Write unit tests for the engine
@@ -158,10 +158,10 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 6.21 Write property test for the snapshot mapping
     - **Property 34: The snapshot maps query results exactly**
     - **Validates: Requirements 3.6, 3.7**
-  - [ ]* 6.22 Write property test for graceful degradation
+  - [x]* 6.22 Write property test for graceful degradation
     - **Property 35: A failed snapshot degrades gracefully**
     - **Validates: Requirements 3.8**
-  - [ ]* 6.23 Write property test for findings
+  - [x]* 6.23 Write property test for findings
     - **Property 36: Findings name only contributing children**
     - **Validates: Requirements 5.12**
   - [ ] 6.24 Implement the Page Edit Reader
