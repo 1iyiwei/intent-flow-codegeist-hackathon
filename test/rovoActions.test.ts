@@ -353,3 +353,12 @@ describe('the agent prompt', () => {
     expect(prompt).toMatch(/not opted in/);
   });
 });
+
+describe('the agent prompt, after the first live run', () => {
+  const prompt = readFileSync(resolve('resources/agent/prompts/intent-flow.txt'), 'utf8');
+  it('tells the model what counts as confident, to hide eventRef values, and to say where a recorded assessment appears', () => {
+    expect(prompt).toMatch(/confident only at 0\.6 or more/);
+    expect(prompt).toMatch(/Never show eventRef values to the user/);
+    expect(prompt).toMatch(/appears in the Intent Flow panel/);
+  });
+});

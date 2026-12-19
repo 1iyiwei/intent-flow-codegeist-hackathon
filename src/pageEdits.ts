@@ -32,6 +32,11 @@ export class PageSkipped extends Error {}
 export interface PageEditSources {
   getRemoteLinks(issueKey: string): Promise<RemoteLink[]>;
   getPageVersions(pageId: string): Promise<PageVersion[]>;
+  /**
+   * The page's real title from Confluence. The title on a Jira link can be a generic word such as
+   * "Page", so this one is preferred when it can be read.
+   */
+  getPageTitle?(pageId: string): Promise<string | null>;
 }
 
 const SPACE_PAGE_PATH = /^\/wiki\/spaces\/[^/]+\/pages\/(\d+)(?:\/|$)/;
@@ -106,6 +111,16 @@ export function pageVersionsToEvents(
   return events;
 }
 
+/** The Confluence title when it can be read, else the title on the Jira link. A title is never worth failing over. */
+async function titleOf(sources: PageEditSources, pageId: string, linkTitle: string | undefined): Promise<string | undefined> {
+  if (!sources.getPageTitle) return linkTitle;
+  try {
+    return (await sources.getPageTitle(pageId)) ?? linkTitle;
+  } catch {
+    return linkTitle;
+  }
+}
+
 /**
  * Reads the user's recent edits to the pages linked to the epic and to up to 10 of its children,
  * at most 10 pages in all. A page the user may not read is skipped. Any other failure stops the
@@ -137,7 +152,7 @@ export async function readLinkedPageEdits(
 
     for (const pageId of pageIds) {
       try {
-        events.push(...pageVersionsToEvents(pageId, await sources.getPageVersions(pageId), userAccountId, epicKey, now, titles.get(pageId)));
+        events.push(...pageVersionsToEvents(pageId, await sources.getPageVersions(pageId), userAccountId, epicKey, now, await titleOf(sources, pageId, titles.get(pageId))));
       } catch (error) {
         if (!(error instanceof PageSkipped)) throw error;
       }

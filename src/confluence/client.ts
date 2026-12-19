@@ -3,7 +3,7 @@ import { PageSkipped } from '../pageEdits';
 import type { PageEditSources, PageVersion, RemoteLink } from '../pageEdits';
 
 // The real calls behind the Page Edit Reader, made as the signed-in user.
-// Nothing here has been run against a live site yet.
+// Remote links and version history were confirmed on a live site. The title call has not been run live yet.
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 const PAGE_ID = /^\d+$/;
@@ -17,6 +17,16 @@ export const forgePageEditSources: PageEditSources = {
     if (!response.ok) throw new Error(`remote links: HTTP ${response.status}`);
     const data: unknown = await response.json();
     return Array.isArray(data) ? (data as RemoteLink[]) : [];
+  },
+
+  async getPageTitle(pageId: string): Promise<string | null> {
+    if (!PAGE_ID.test(pageId)) return null;
+    const response = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${pageId}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { title?: unknown };
+    return typeof data.title === 'string' && data.title.trim().length > 0 ? data.title : null;
   },
 
   async getPageVersions(pageId: string): Promise<PageVersion[]> {

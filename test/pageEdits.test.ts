@@ -186,3 +186,25 @@ describe('page titles', () => {
     });
   });
 });
+
+describe('page titles from Confluence', () => {
+  const version: PageVersion = { number: 1, authorId: USER, createdAt: new Date(NOW.getTime() - 1000).toISOString() };
+  const genericLink = (id: string, title: string): RemoteLink => ({ application: {}, object: { url: `https://${HOST}/wiki/spaces/MFS/pages/${id}/x`, title } });
+
+  it('prefers the Confluence title over a generic title on the Jira link', async () => {
+    const s: PageEditSources = {
+      getRemoteLinks: async () => [genericLink('1', 'Page')],
+      getPageVersions: async () => [version],
+      getPageTitle: async () => 'Intent flow - meeting notes',
+    };
+    expect((await readLinkedPageEdits(s, HOST, 'E-1', [], USER, NOW)).events[0].artifactTitle).toBe('Intent flow - meeting notes');
+  });
+
+  it('falls back to the link title, without flagging an error, when the Confluence title cannot be read', async () => {
+    for (const getPageTitle of [async () => null, async () => { throw new Error('HTTP 500'); }]) {
+      const s: PageEditSources = { getRemoteLinks: async () => [genericLink('1', 'project plan')], getPageVersions: async () => [version], getPageTitle };
+      const result = await readLinkedPageEdits(s, HOST, 'E-1', [], USER, NOW);
+      expect(result).toMatchObject({ errored: false, events: [{ artifactTitle: 'project plan' }] });
+    }
+  });
+});

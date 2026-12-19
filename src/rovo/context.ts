@@ -7,8 +7,9 @@ const obj = (value: unknown): Json | null => (value !== null && typeof value ===
 
 /**
  * The signed-in user's account id from the context the platform passes to an action. It is read
- * from the platform's argument and never from the inputs the model chose. The exact place has not
- * been confirmed for Rovo actions, so a few likely places are tried.
+ * from the platform's argument and never from the inputs the model chose. On a live site the
+ * context had the keys installContext, installation, principal and workspaceId, and no top-level
+ * accountId, so the id is in principal. The other places are kept only as a fallback.
  */
 export function accountIdFrom(context: unknown): string | null {
   const c = obj(context);
