@@ -2,25 +2,26 @@
 
 An Atlassian Forge app for [Codegeist 2026](https://codegeist2026.devpost.com/) that guesses what a Jira user is implicitly trying to do on an epic, shows why, and offers one-click next steps.
 
-**Status:** work in progress. The scaffold is deployed. The features below are the plan, tracked in [`.kiro/specs/intent-flow`](./.kiro/specs/intent-flow).
+**Status:** working on a Forge demo site. Opt-in, activity capture, both intents, the panel with one-click apply, the Confluence and Jira readers, and the Rovo agent have all been tested live. Not built: the Teamwork Graph reader and the MCP tool. The plan and its progress are in [`.kiro/specs/intent-flow`](./.kiro/specs/intent-flow), and the submission text is in [`docs/submission.md`](./docs/submission.md).
 
 ## What it does
 
-Intent Flow watches a user's recent Jira and Confluence activity on one epic, reads the current status of the epic's child issues, and applies scoring rules to decide between two intents:
+Intent Flow looks at a user's recent Jira and Confluence activity on one epic, reads the current status of the epic's child issues, and applies scoring rules to decide between two intents:
 
 - **Preparing to split the epic**, for example after repeated edits to a linked spec and many comments on child issues.
 - **Sitting on an unacknowledged blocker**, for example when child issues have been In Progress for more than 7 days and the epic has gone quiet.
 
-For each guess it shows the evidence ("Why I think this"), a confidence, and suggested Jira actions that you confirm before anything changes. A Rovo agent can read the same data, answer in chat, and record its own assessment, which the app validates against the recorded events before showing it.
+For each guess it shows the evidence ("Why I think this"), a confidence, and suggested Jira actions that you confirm before anything changes. A Rovo agent reads the same data, including what the comments and page edits say, answers in chat, and can record its own assessment with its reasoning. The app checks that assessment against the recorded events before showing it next to the rule-based result.
 
 The app calls no external model, declares no external network access, and does not use Forge Remote.
 
 ## How it works
 
-- **Capture:** Forge product triggers record your Jira and Confluence activity, only after you opt in.
-- **Features:** pure functions turn the recent events and a snapshot of the child issues into numbers.
-- **Inference:** a registry of intents, each with a score, evidence rule and action rule. Adding an intent adds one registry entry.
-- **Surfaces:** a Jira issue panel, a Rovo agent with two actions, and an optional MCP tool.
+- **Capture:** Forge triggers record your Jira issue updates, status changes and comments, only after you opt in.
+- **Reading at inference time:** the app reads the current status of the epic's child issues, and your recent edits to the Confluence pages linked to the epic or its children, from their version history.
+- **Features:** pure functions turn the events and the child-issue snapshot into numbers, including how long the epic has been quiet.
+- **Inference:** a registry of intents, each with a score, an evidence rule and an action rule. Adding an intent adds one registry entry.
+- **Surfaces:** a collapsible group on the epic, the same view as an issue panel and as a page under your apps, and a Rovo agent with two actions.
 
 The requirements, design and task list are in `.kiro/specs/intent-flow`.
 
@@ -43,13 +44,16 @@ Check the Forge CLI docs for the Node versions it supports. The app targets the 
 
 ## Using the app
 
-> To be completed as the features land (tasks 8 and 9).
+1. **Open an epic.** **Intent Flow** appears as a collapsible group on the right side of the issue, under the fields. Expand it. You can also open **Intent Flow** from your apps in Jira's main navigation and type an epic key.
+2. **Opt in.** The panel explains what is recorded and where it is stored. Nothing is recorded or read until you opt in.
+3. **Work on the epic**, or load demo activity (see below). The panel shows the most likely intent, its confidence, and "Why I think this": your events, and findings about the child issues. Below 60% it shows only the closest match and no suggestions.
+4. **Apply a suggestion.** A confirmation lists the exact Jira change, such as the summaries of the child issues it would create. Nothing changes until you confirm, and a suggestion can be applied only once.
+5. **Ask the Rovo agent.** In Rovo chat, pick the **Intent Flow** agent and ask "What am I probably trying to do on PROJ-12?" It answers from the same data, can disagree with the rules, and can record its own assessment, which then appears in the panel in its own section. The agent cannot change Jira.
+6. **Opt out** at any time from the panel. This deletes your recorded activity and results.
 
-Open an epic. **Intent Flow** appears as a collapsible group on the right side of the issue, under the fields. (Forge issue panels are hidden by default in Jira, so the app also adds a visible issue context group.) You can also open **Intent Flow** from your apps in Jira's main navigation, type an epic key, and work from there.
+## Demo activity
 
-## Replay command
-
-> To be completed (task 9.2). The app will include seeded demo activity, because a fresh install has no history.
+A fresh install has no history, so the panel has a **Load demo activity** button. It writes 12 events that look like someone preparing to split the epic: three edits to a linked page, five comments on child issues and four updates, spread over two days and shifted so the newest is now. They are marked **Demo data** wherever they appear. Loading them again replaces the earlier demo events, so there is only ever one copy, and your real activity is kept. Opting out deletes them with everything else.
 
 ## Development
 

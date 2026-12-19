@@ -292,7 +292,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Deploy to a Forge environment, install on a cloud site, produce the installation link, and rehearse the demo flow end to end
     - Ask the deployed Rovo agent about the seeded epic, confirm that it calls the context action, and that a recorded assessment appears in the panel; this check is manual because the agent's reasoning is not covered by automated tests
     - _Requirements: 14.1_
-  - [ ] 12.2 Complete the README and bonus-track mapping
+  - [x] 12.2 Complete the README and bonus-track mapping
     - Describe the loop, architecture, setup and Replay_Command usage, and map features to the Rovo agent, Teamwork Graph and MCP bonus tracks
     - _Requirements: 14.2, 14.5_
   - [ ] 12.3 Assemble the Submission_Package
