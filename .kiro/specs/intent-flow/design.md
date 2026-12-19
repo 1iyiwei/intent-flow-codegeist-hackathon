@@ -458,8 +458,12 @@ type RecordResult =
   | { kind: 'insufficient_data' };
 function recordIntentAssessment(userAccountId: string, input: AssessmentInput): Promise<RecordResult>;
 
-// Pure and independently testable (Requirement 18.2):
-function validateAssessment(input: AssessmentInput, window: ActivityEvent[]): { ok: true; hypothesis: Omit<IntentHypothesis, 'id' | 'createdAt'> } | { ok: false; failures: string[] };
+// Pure and independently testable (Requirement 18.2). `allowedIssueKeys` are the epic and its children.
+function validateAssessment(input: AssessmentInput, window: ActivityEvent[], allowedIssueKeys: readonly string[]): { ok: true } | { ok: false; failures: string[] };
+
+// Rovo action inputs can only be text, numbers and booleans, so the model sends the evidence and the
+// actions as JSON text (`evidenceJson`, `actionsJson`). This reads them back and names anything unreadable.
+function parseAssessmentInput(raw: Record<string, unknown>): { ok: true; input: AssessmentInput } | { ok: false; failures: string[] };
 ```
 
 With no `epicKey`, the epic is the one with the most recently timestamped `Activity_Event` for that user. `getIntentContext` runs `requestInference` when no rule-based hypothesis is stored for the epic (Requirement 9.3). Neither action calls the Jira REST API (Requirements 9.5, 18.5). The agent has no apply action. For apply requests its prompt directs the user to the Issue Panel.

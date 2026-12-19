@@ -17,7 +17,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - README sections: the single loop, architecture, setup steps, Replay_Command usage
     - LEARNING.md with a short intro and the section for Forge functions and the manifest, including what the manifest declares and a link to the official docs
     - _Requirements: 14.2, 16.1, 16.2, 16.3, 16.5_
-  - [ ]* 1.3 Write the manifest smoke test
+  - [x]* 1.3 Write the manifest smoke test
     - Assert that the manifest has no Forge Remote, no `llm` module and no external fetch permission, and that source files contain no secret-like strings
     - _Requirements: 6.1, 6.2, 12.1, 12.2_
 
@@ -186,7 +186,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Render a stored Rovo assessment through the same `renderHypothesis` function as a separate view labeled with its source and creation time
     - Take the intent label from the hypothesis, with no separate list of labels in the panel
     - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 7.9, 7.10, 11.4, 17.3_
-  - [ ] 8.2 Build the Issue Panel UI and resolvers
+  - [x] 8.2 Build the Issue Panel UI and resolvers
     - Render the consent prompt, loading indicator, "Why I think this" section, error category with retry, refresh, the graph-context and Jira-snapshot notices, the replay control, and the separate Rovo assessment section
     - Wire opt-in, opt-out, inference, refresh, apply and replay to resolvers
     - _Requirements: 1.2, 1.3, 1.4, 7.2, 7.5, 7.6, 11.6_
@@ -251,10 +251,10 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 10.2 Implement the MCP tool (stretch)
     - Accept an epic key and return the same `IntentHypothesis` JSON the panel uses, or an opt-in-required error
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ]* 10.3 Write property test for the Rovo actions never mutating Jira
+  - [x]* 10.3 Write property test for the Rovo actions never mutating Jira
     - **Property 24: Rovo actions never mutate Jira**
     - **Validates: Requirements 9.5, 18.5**
-  - [ ]* 10.4 Write property test for epic selection and context bounds
+  - [x]* 10.4 Write property test for epic selection and context bounds
     - **Property 25: The context action selects the right epic and bounds its payload**
     - **Validates: Requirements 9.2**
   - [ ]* 10.5 Write property test for MCP and panel equivalence
@@ -274,13 +274,13 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Register the action with the agent using the `CREATE` action verb, with a description that tells the model to cite only event references from the context output, and perform no Jira change
     - Read the user account ID from the invocation context and never from the action inputs, and confirm that the user can read the epic before using the epic key
     - _Requirements: 1.5, 9.7, 18.1, 18.2, 18.3, 18.4, 18.5, 18.7, 18.8_
-  - [ ]* 10.9 Write property test for assessment validation
+  - [x]* 10.9 Write property test for assessment validation
     - **Property 32: Assessment validation accepts only well-formed input**
     - **Validates: Requirements 18.2, 18.4**
-  - [ ]* 10.10 Write property test for recording assessments
+  - [x]* 10.10 Write property test for recording assessments
     - **Property 33: Recording an assessment stores exactly the valid ones, and only for opted-in users**
     - **Validates: Requirements 1.5, 18.3, 18.4, 18.7**
-  - [ ]* 10.11 Write unit tests for the record action wiring
+  - [x]* 10.11 Write unit tests for the record action wiring
     - Cover the separate storage key, panel display of a stored assessment, and confirmation before applying an assessment's action
     - _Requirements: 7.8, 18.3, 18.6_
 

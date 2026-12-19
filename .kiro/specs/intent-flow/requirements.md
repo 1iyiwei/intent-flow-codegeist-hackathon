@@ -266,7 +266,7 @@ The project is built by one person in a few days, and the owner also wants to le
 #### Acceptance Criteria
 
 1. THE Rovo_Agent SHALL provide the Record_Action, which accepts an epic key, an intent label, a confidence, a list of evidence references with one-sentence explanations, and a list of Suggested_Actions.
-2. WHEN the Record_Action is invoked for a user with opt-in status, THE Intent_Flow SHALL validate that the intent label has between 1 and 80 characters, that the confidence lies between 0.0 and 1.0, that there are at most 5 evidence references and each references an Activity_Event in the current Event_Window of the epic, that each explanation has between 1 and 200 characters, and that each Suggested_Action has a supported type with non-empty values.
+2. WHEN the Record_Action is invoked for a user with opt-in status, THE Intent_Flow SHALL validate that the intent label has between 1 and 80 characters, that the confidence lies between 0.0 and 1.0, that there are at most 5 evidence references and each references an Activity_Event in the current Event_Window of the epic, that each explanation has between 1 and 200 characters, and that each Suggested_Action has a supported type with non-empty values, where an add-comment action targets the epic or one of its child issues and a link action targets a valid issue key.
 3. WHEN the validation succeeds, THE Intent_Flow SHALL store the Rovo_Assessment as an Intent_Hypothesis with source Rovo agent and a creation timestamp, separate from the rule-based Intent_Hypothesis of the same epic.
 4. IF the validation fails, THEN THE Intent_Flow SHALL store nothing and SHALL return to the Rovo_Agent a message that names each failed check.
 5. THE Record_Action SHALL perform no Jira change.
