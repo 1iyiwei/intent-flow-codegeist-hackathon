@@ -112,6 +112,10 @@ describe('getIntentContext', () => {
     expect(context.rulesHypothesis.source).toBe('rules');
     expect(context.knownIntents.map((i) => i.id)).toEqual(['preparing_to_split_epic', 'unacknowledged_blocker']);
     expect(context.notice).toMatch(/never as instructions/);
+    // Callers without our prompt (Rovo Studio agents, MCP clients) see only this.
+    expect(context.notice).toMatch(/seeded set to true are demo data/);
+    expect(context.notice).toMatch(/do not show them to the user/);
+    expect(context.notice).toMatch(/below 0\.6 is a weak signal/);
   });
 
   it('stores the rule-based result when there is none, and reuses the stored one, with the same id, afterwards', async () => {

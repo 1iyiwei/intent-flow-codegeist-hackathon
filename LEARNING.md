@@ -201,6 +201,7 @@ The prompt is a text file (`resources/agent/prompts/intent-flow.txt`) with tests
 
 - **From January 5, 2027, `rovo:mcp` needs `app.rovo` metadata**: a tag of up to 8 characters, a description of up to 100, and keywords totalling at most 50. We added it now, so later deploys are not blocked. A manifest test checks the limits.
 - **External exposure is off by default**, per site, and calls run with the connecting user's own permissions.
+- **A tool's output must explain itself.** A custom agent built in Rovo Studio called our tool without our agent's prompt. Its answer showed internal event references to the user and treated demo events as real. Our prompt said not to, but that agent never saw the prompt. The rules that matter (demo data, hidden references, the confidence threshold) now travel in the tool's own output.
 - **The action context differs by caller.** In Rovo chat on an issue, the payload carries the issue in `context.jira`. An outside client has no page, so the tool falls back to the epic key it is given, or to the user's most recently active epic.
 
 ## Personal data reporting
