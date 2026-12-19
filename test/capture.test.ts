@@ -85,6 +85,29 @@ describe('normalizeJiraTrigger', () => {
     expect(bad.event.timestamp).toBe(NOW.toISOString());
   });
 
+  it('uses the time Jira reports, so a repeated delivery of one event gets the same time', () => {
+    // The shape of a live payload: no changelog time, a top-level timestamp, and issue.fields.updated.
+    const live = (extra: Record<string, unknown>) =>
+      updatePayload({
+        changelog: { id: '1', items: [{ field: 'description' }] },
+        issue: { key: 'S-1', fields: { issuetype: { name: 'Story' }, parent: { key: 'E-1' }, updated: '2026-12-19T02:56:18.000+0000' } },
+        ...extra,
+      });
+    const first = normalizeJiraTrigger(live({ timestamp: 1797648978000 }), new Date('2026-12-19T03:00:00.000Z'))!;
+    const retry = normalizeJiraTrigger(live({ timestamp: 1797648978000 }), new Date('2026-12-19T03:05:00.000Z'))!;
+    expect(first.event.timestamp).toBe('2026-12-19T02:56:18.000Z');
+    expect(retry.event.timestamp).toBe(first.event.timestamp);
+  });
+
+  it('accepts a top-level timestamp as milliseconds, digits or an ISO string', () => {
+    const withTs = (timestamp: unknown) =>
+      normalizeJiraTrigger({ ...updatePayload({ changelog: { items: [] } }), timestamp }, NOW)!.event.timestamp;
+    expect(withTs(1797648978000)).toBe('2026-12-19T02:56:18.000Z');
+    expect(withTs('1797648978000')).toBe('2026-12-19T02:56:18.000Z');
+    expect(withTs('2026-12-19T02:56:18.000Z')).toBe('2026-12-19T02:56:18.000Z');
+    expect(withTs(-5)).toBe(NOW.toISOString());
+  });
+
   it('finds the epic: the issue itself when it is an epic, its parent otherwise, unknown when the payload has no fields', () => {
     const epic = normalizeJiraTrigger(updatePayload({ issue: { key: 'E-1', fields: { issuetype: { name: 'Epic' } } } }), NOW)!;
     expect(epic.epicKeyFromPayload).toBe('E-1');

@@ -36,6 +36,19 @@ export function adfToText(node: unknown): string {
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Reads a time that may be an ISO string, a number of milliseconds, or a string of digits.
+ * Returns an ISO string, or null when the value is missing or not a time.
+ */
+export function parseEventTime(value: unknown): string | null {
+  let ms: number;
+  if (typeof value === 'number') ms = value;
+  else if (typeof value === 'string' && /^\d{10,}$/.test(value)) ms = Number(value);
+  else if (typeof value === 'string' && value.length > 0) ms = Date.parse(value);
+  else return null;
+  return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
+}
+
 export interface NormalizedTrigger {
   event: Omit<ActivityEvent, 'epicKey'>;
   /** The epic key when the payload tells us, null when it clearly has none, undefined when unknown. */
@@ -60,30 +73,36 @@ export function normalizeJiraTrigger(payload: unknown, now: Date): NormalizedTri
   const issueKey = issue ? text(issue.key) : null;
   if (!userAccountId || !issue || !issueKey) return null;
 
-  const fallbackTime = now.toISOString();
   let actionType: ActivityEvent['actionType'];
-  let timestamp: string | null;
+  let commentTime: string | null = null;
   let excerpt: string;
 
   if (eventType === 'avi:jira:commented:issue') {
     const comment = obj(p.comment);
     actionType = 'issue_commented';
-    timestamp = comment ? (text(comment.updated) ?? text(comment.created)) : null;
+    commentTime = comment ? (parseEventTime(comment.updated) ?? parseEventTime(comment.created)) : null;
     excerpt = comment ? adfToText(comment.body) : '';
   } else {
     const changelog = obj(p.changelog);
     const items = Array.isArray(changelog?.items) ? (changelog!.items as unknown[]).map(obj).filter((i): i is Json => !!i) : [];
     const statusItem = items.find((item) => item.field === 'status');
     actionType = statusItem ? 'issue_transitioned' : 'issue_updated';
-    timestamp = text(changelog?.created);
     // Field names and status names only. Field values (descriptions, summaries) are never copied.
     excerpt = statusItem
       ? `status: ${text(statusItem.fromString) ?? '?'} -> ${text(statusItem.toString) ?? '?'}`
       : `changed: ${items.map((item) => text(item.field)).filter(Boolean).join(', ')}`;
   }
 
-  timestamp = timestamp ?? text(p.eventCreatedDate) ?? fallbackTime;
-  if (Number.isNaN(Date.parse(timestamp))) timestamp = fallbackTime;
+  // The same event can be delivered twice, and both deliveries must get the same time or the
+  // duplicate check fails. So prefer times that come from Jira over the time we received it.
+  // A live payload has `timestamp` and `issue.fields.updated`, and its changelog has no time.
+  const timestamp =
+    commentTime ??
+    parseEventTime(obj(issue.fields)?.updated) ??
+    parseEventTime(p.timestamp) ??
+    parseEventTime(obj(p.changelog)?.created) ??
+    parseEventTime(p.eventCreatedDate) ??
+    now.toISOString();
 
   return {
     event: {
@@ -91,7 +110,7 @@ export function normalizeJiraTrigger(payload: unknown, now: Date): NormalizedTri
       actionType,
       artifactKey: issueKey,
       artifactType: 'jira_issue',
-      timestamp: new Date(timestamp).toISOString(),
+      timestamp,
       excerpt: truncateExcerpt(excerpt),
     },
     epicKeyFromPayload: epicKeyFromIssue(issue, issueKey),
@@ -123,6 +142,8 @@ export function describePayloadShape(payload: unknown): Json {
     eventType: text(p.eventType),
     keys: Object.keys(p).sort(),
     selfGenerated: p.selfGenerated === true,
+    timestampType: typeof p.timestamp,
+    hasFieldsUpdated: fields ? typeof fields.updated === 'string' : null,
     issueKeys: issue ? Object.keys(issue).sort() : null,
     fieldKeys: fields ? Object.keys(fields).sort() : null,
     issueType: fields ? text(obj(fields.issuetype)?.name) : null,
