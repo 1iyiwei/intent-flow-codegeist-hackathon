@@ -149,6 +149,7 @@ interface ActivityEvent {
   epicKey: string | null;
   timestamp: string;         // ISO 8601
   excerpt: string;           // <= 280 chars
+  artifactTitle?: string;    // a readable name, such as a page title, when known
   seeded?: boolean;          // true for Replay_Command events
 }
 
@@ -318,6 +319,7 @@ interface IntentHypothesis {
   suggestedActions: SuggestedAction[];
   lacksGraphContext: boolean;
   lacksJiraSnapshot: boolean;
+  childrenRead?: number | null;   // how many child issues the snapshot found, null when it failed
   createdAt: string;
 }
 
@@ -405,7 +407,7 @@ interface PanelViewModel {
 }
 ```
 
-Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
+Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The closest intent and its percentage are still included, so a reader can see how near the result was. The view also carries `childrenRead`, shown as "based on N child issues" (Requirement 7.10). The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
 
 ### Apply Action flow
 
@@ -641,7 +643,7 @@ For any list of evidence items resolved against their events, `evidenceRows` has
 
 ### Property 19: Low-confidence hypotheses hide suggested actions
 
-For any hypothesis with `confidence < 0.6`, `renderPanelState` returns `mode: 'low_confidence'` and the view model has no `suggestedActions` field.
+For any hypothesis with `confidence < 0.6`, `renderPanelState` returns `mode: 'low_confidence'`, the view model has no `suggestedActions` field, and it still carries the intent label and the rounded percentage.
 
 **Validates: Requirements 7.4**
 

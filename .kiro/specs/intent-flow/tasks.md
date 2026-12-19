@@ -164,7 +164,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [x]* 6.23 Write property test for findings
     - **Property 36: Findings name only contributing children**
     - **Validates: Requirements 5.12**
-  - [ ] 6.24 Implement the Page Edit Reader
+  - [x] 6.24 Implement the Page Edit Reader
     - First run a short check on the demo site: from a Jira-side function, read a linked page's remote link and its version history through the Confluence REST API as the user, and record what worked in LEARNING.md
     - Implement `readLinkedPageEdits` (remote links of the epic and up to 10 children, then page versions, at most 10 pages) and the pure `pageVersionsToEvents`, returning `{ events: [], errored: true }` on any error
     - Recognize pages on the site's own host by both URL shapes seen on a real site (`/wiki/spaces/{space}/pages/{id}` and `/wiki/pages/viewpage.action?pageId={id}`), with the global id of a Confluence link as a fallback, and ignore whiteboards and external URLs
@@ -185,7 +185,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Omit suggested actions below the 0.6 threshold, include the graph-context and Jira-snapshot notice flags, list findings next to the evidence, and mark seeded evidence as demo data
     - Render a stored Rovo assessment through the same `renderHypothesis` function as a separate view labeled with its source and creation time
     - Take the intent label from the hypothesis, with no separate list of labels in the panel
-    - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 7.9, 11.4, 17.3_
+    - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 7.9, 7.10, 11.4, 17.3_
   - [ ] 8.2 Build the Issue Panel UI and resolvers
     - Render the consent prompt, loading indicator, "Why I think this" section, error category with retry, refresh, the graph-context and Jira-snapshot notices, the replay control, and the separate Rovo assessment section
     - Wire opt-in, opt-out, inference, refresh, apply and replay to resolvers

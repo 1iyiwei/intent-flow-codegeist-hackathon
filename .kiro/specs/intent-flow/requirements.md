@@ -136,12 +136,13 @@ The project is built by one person in a few days, and the owner also wants to le
 1. WHEN a user with opt-in status opens an epic that has a stored Intent_Hypothesis with confidence at or above the Confidence_Threshold, THE Issue_Panel SHALL display the intent label, the confidence as a percentage, and the Suggested_Actions.
 2. WHEN a user with opt-in status opens an epic without a stored Intent_Hypothesis, THE Issue_Panel SHALL request an inference and display a loading indicator until the result arrives.
 3. THE Issue_Panel SHALL display a "Why I think this" section listing each Evidence_Item with its action type, artifact key, timestamp and explanation, and each Finding with its issue key and text.
-4. WHEN the Intent_Hypothesis has a confidence below the Confidence_Threshold, THE Issue_Panel SHALL display a message that no confident intent was detected and SHALL hide the Suggested_Actions.
+4. WHEN the Intent_Hypothesis has a confidence below the Confidence_Threshold, THE Issue_Panel SHALL display a message that no confident intent was detected, SHALL show the closest intent label with its confidence, and SHALL hide the Suggested_Actions.
 5. IF an inference returns an error result, THEN THE Issue_Panel SHALL display the failure category and a retry control.
 6. WHEN a user selects the refresh control, THE Issue_Panel SHALL request a new inference and replace the displayed Intent_Hypothesis with the result.
 7. WHEN the Intent_Hypothesis was flagged as lacking graph context, THE Issue_Panel SHALL display a notice that related Confluence and Jira context was unavailable.
 8. WHEN a Rovo_Assessment is stored for the epic, THE Issue_Panel SHALL display it in a section that is separate from the rule-based Intent_Hypothesis and labeled with its source and creation time, using the same display of intent label, confidence, evidence and Suggested_Actions, including the Confidence_Threshold behavior.
 9. WHEN the Intent_Hypothesis was flagged as lacking the Jira snapshot, THE Issue_Panel SHALL display a notice that the current statuses of the child issues were unavailable.
+10. WHEN the Jira_Snapshot was read successfully, THE Issue_Panel SHALL display how many child issues it found.
 
 ### Requirement 8: One-Click Apply Action
 
