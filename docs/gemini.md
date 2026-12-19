@@ -134,3 +134,30 @@ Summary Mapping for Your Prototype
 
 Which 1 or 2 of these behavioral loops (for example, Confluence-to-Jira Spec Drift or Silent Handoffs & Hidden Blockers) would you like to center your demo around so we can design the exact event features, ML inference logic, and Forge + Fireworks architecture?
 
+## Notes
+
+### [Connecting Jira and Confluence](https://share.google/aimode/iqSAREPydKfVDmaiV)
+ 
+ Here is a clean, step-by-step summary of the workflow that worked for your setup on the same Atlassian Cloud site:
+
+1. Confirm Both Apps Share the Same Site
+
+- Verify that both Jira (your-site.atlassian.net/jira/...) and Confluence (your-site.atlassian.net/wiki/...) live under the exact same .atlassian.net URL, which enables automatic two-way linking without manual Application Links.
+
+2. Link From a Jira Ticket (Native Attachment)
+
+- Open the Jira ticket in full-page view (.../browse/KEY-123).
+- Click the + (Add) button below the ticket summary (avoid the chain-link 🔗 icon, which defaults to external Web Links).
+- Select Add attachment (or Docs / Page inside that menu) and search for or pick your Confluence page so it attaches with live two-way sync.
+
+3. Link From a Confluence Page (Reverse / Two-Way Sync)
+
+- Open your Confluence document and paste the Jira ticket URL (or type /jira to insert the ticket), then publish/update the page.
+- Refresh the Jira ticket—the Confluence page automatically appears under the ticket's attachments list.
+
+Key Distinction to Keep in Mind
+
+- Jira Space (formerly Jira Project, /jira/) holds work items, boards, and sprints, while Confluence Space (/wiki/) holds documentation. Linking happens directly at the ticket-to-page level rather than through Jira's global "Manage spaces" directory.
+Would you like me to:
+Format this into a copy-pasteable team SOP / onboarding note for ConfluenceShow how to automate page creation and linking when a new Jira ticket is created
+
