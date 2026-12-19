@@ -84,8 +84,9 @@ The project is built by one person in a few days, and the owner also wants to le
 7. THE Snapshot_Reader SHALL decide staleness from the time of the last status change of the child issue, and SHALL NOT use the status category change time for a review status.
 8. IF reading the Jira_Snapshot fails, THEN THE Inference_Engine SHALL continue with the snapshot counts set to 0 and SHALL flag the Intent_Hypothesis as lacking the Jira snapshot.
 9. WHEN an inference is requested for a user with opt-in status, THE Page_Edit_Reader SHALL find up to 10 Confluence pages that are linked to the epic, or to up to 10 of its child issues, by Jira remote links whose URL points to a Confluence page on the same site, SHALL read the version history of each page through the Confluence REST API with the permissions of the invoking user, and SHALL return one page_updated Activity_Event for each version that the invoking user authored within the last 7 days, and SHALL store none of them.
-10. IF finding or reading the linked pages fails, THEN THE Inference_Engine SHALL continue with no page_updated events from the Page_Edit_Reader and SHALL flag the Intent_Hypothesis as lacking graph context.
-11. THE Feature_Extractor SHALL build the Event_Window from the stored Activity_Events together with the page_updated events returned by the Page_Edit_Reader.
+10. WHEN the Confluence REST API reports that the invoking user may not read a linked page or that the page does not exist, THE Page_Edit_Reader SHALL skip that page and continue with the remaining pages, without flagging a failure.
+11. IF finding the linked pages fails, or reading a page fails for any other reason, THEN THE Inference_Engine SHALL continue with the page_updated events that were read before the failure and SHALL flag the Intent_Hypothesis as lacking graph context.
+12. THE Feature_Extractor SHALL build the Event_Window from the stored Activity_Events together with the page_updated events returned by the Page_Edit_Reader.
 
 ### Requirement 4: Related Context via Teamwork Graph
 

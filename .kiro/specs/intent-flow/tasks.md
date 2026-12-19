@@ -168,9 +168,10 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - First run a short check on the demo site: from a Jira-side function, read a linked page's remote link and its version history through the Confluence REST API as the user, and record what worked in LEARNING.md
     - Implement `readLinkedPageEdits` (remote links of the epic and up to 10 children, then page versions, at most 10 pages) and the pure `pageVersionsToEvents`, returning `{ events: [], errored: true }` on any error
     - Recognize pages by the URL pattern `/wiki/spaces/{space}/pages/{id}` on the site's own host, because Jira's "Add a link" dialog stores a Confluence page as a plain web link, and ignore whiteboards and external URLs
+    - Skip a page that answers "forbidden" or "not found" and keep reading the others, and treat any other error as a failure that keeps the events read so far
     - Replace the manifest scope `read:confluence-content.summary` with the page-read scope the reader needs, and confirm its name with `forge lint`
     - If the cross-product call does not work, stop and report it, because the fallback is that page edits come only from seeded data
-    - _Requirements: 3.9, 3.10, 3.11, 6.3_
+    - _Requirements: 3.9, 3.10, 3.11, 3.12, 6.3_
   - [ ]* 6.25 Write property test for the page version mapping
     - **Property 37: Page versions map to the user's recent edits only**
     - **Validates: Requirements 3.9**
