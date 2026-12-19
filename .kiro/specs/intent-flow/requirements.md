@@ -56,6 +56,8 @@ The project is built by one person in a few days, and the owner also wants to le
 3. WHEN a user selects the opt-in control, THE Intent_Flow SHALL store a Consent_Record with opt-in status and a timestamp.
 4. WHEN a user selects the opt-out control, THE Intent_Flow SHALL store a Consent_Record with opt-out status and delete all Activity_Events and Intent_Hypotheses of that user from the Activity_Store within 5 seconds.
 5. WHILE a user has opt-out status or no Consent_Record, THE Inference_Engine SHALL produce and store no Intent_Hypothesis for that user, and THE Record_Action SHALL store no Rovo_Assessment for that user.
+6. WHEN the weekly personal data report runs, THE Intent_Flow SHALL report each account ID that has a Consent_Record, with the oldest time its stored data was taken, to the Atlassian personal data reporting API, and SHALL erase every Activity_Event, Intent_Hypothesis, Rovo_Assessment and Consent_Record of each account that the API reports as closed.
+7. THE Intent_Flow SHALL store no profile data such as names or email addresses, so that an account the API reports as updated needs no change.
 
 ### Requirement 2: Activity Event Capture
 

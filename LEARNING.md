@@ -192,3 +192,17 @@ The prompt is a text file (`resources/agent/prompts/intent-flow.txt`) with tests
 4. Nothing changes in Jira until the user confirms the exact change in the panel, and the panel labels which result came from the agent.
 
 The optional MCP tool was not built.
+
+## Personal data reporting
+
+**What it is.** Atlassian's [user privacy guide](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) requires an app that stores personal data to report the account IDs it holds about once a week, and to erase the data of accounts Atlassian reports as closed. The Forge [Privacy API](https://developer.atlassian.com/platform/forge/runtime-reference/privacy-api/) wraps the call as `privacy.reportPersonalData`, and a [scheduled trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/scheduled-trigger/) runs it.
+
+**How Intent Flow uses it.** A weekly trigger lists the consent records, reports each account with the oldest time its data was taken, and erases everything for a closed account. The sharing form in the developer console asks "Does your app store personal data?", and its note says yes if the app keeps data tied to account IDs or caches data for more than 24 hours. We store account IDs and comment excerpts, so the answer was yes, which is what made this necessary.
+
+**Things worth knowing.**
+
+- **A scheduled trigger runs per installation, with no user.** Our app has a Jira and a Confluence installation with separate storage, so each reports its own users. The Confluence one holds none and makes no call.
+- **It may run twice.** Atlassian says duplicate invocations can happen. Reporting and erasing twice gives the same result, so that is safe.
+- **Never report "unknown".** Jira APIs can return the account ID `unknown`, and the guide says not to report it.
+- **Store no profile data.** Because the app keeps no names or emails, an "updated" account needs no change, and the simplest way to comply is to keep it that way.
+- **A test found a bug in the test.** A property test with the accounts `user-1` and `user-10` failed because the test matched keys with `includes(":user-1")`, which also matches `user-10`. The app's own prefixes end with a colon, so they were already safe, and a new test pins that down.

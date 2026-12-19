@@ -29,6 +29,10 @@ modules:
       events:
         - avi:jira:updated:issue
         - avi:jira:commented:issue
+  scheduledTrigger:
+    - key: personal-data-report
+      function: personalDataReport
+      interval: week
   rovo:agent:
     - key: intent-flow-agent
       name: Intent Flow
@@ -91,6 +95,9 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: personalDataReport
+      handler: personalDataJob.handler
+      timeoutSeconds: 300
     - key: capture
       handler: capture.handler
     - key: getIntentContext

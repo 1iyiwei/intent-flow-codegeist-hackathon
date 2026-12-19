@@ -320,6 +320,13 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Cover the score, the findings and the action of each candidate that was added, and the registry order
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 17.4_
 
+- [x] 14. Report personal data
+  - [x] 14.1 Add the weekly personal data report
+    - Add a weekly scheduled trigger that reports every account with a consent record through `privacy.reportPersonalData`, with the oldest time its data was taken
+    - Erase all events, results, assessments and the consent record of each account reported as closed, act on no id that was not reported, and log counts only
+    - Update PRIVACY.md and LEARNING.md
+    - _Requirements: 1.6, 1.7_
+
 ## Notes
 
 - Tasks marked `*` are optional. Skipping them leaves the app complete but untested by property tests. Two of them are stretch goals for a solo build: the timed replay (9.3) and the MCP tool (10.2). Skipping 10.2 gives up the MCP bonus track.
@@ -336,18 +343,156 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1.1"] },
-    { "id": 1, "tasks": ["1.2", "1.3", "2.1"] },
-    { "id": 2, "tasks": ["2.2", "4.1", "6.1", "6.2", "6.5", "6.20", "6.24", "9.1"] },
-    { "id": 3, "tasks": ["2.3", "2.4", "2.5", "3.1", "4.2", "4.3", "4.4", "4.5", "6.3", "6.9", "6.14", "6.16"] },
-    { "id": 4, "tasks": ["3.2", "3.3", "3.4", "3.5", "3.6", "6.4", "6.6", "6.7", "6.8", "6.12", "6.13", "6.18", "6.19", "6.21", "6.25", "9.2"] },
-    { "id": 5, "tasks": ["5", "6.10", "6.11", "6.15", "6.17", "6.22", "6.23", "8.1", "8.3", "9.3", "9.4", "9.5", "10.1", "10.2"] },
-    { "id": 6, "tasks": ["7", "8.2", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "9.6", "10.4", "10.5", "10.6", "10.8", "13.1"] },
-    { "id": 7, "tasks": ["8.10", "8.11", "10.3", "10.7", "10.9", "10.10", "10.11", "12.1", "13.2"] },
-    { "id": 8, "tasks": ["11", "12.2", "13.3"] },
-    { "id": 9, "tasks": ["12.3", "13.4"] },
-    { "id": 10, "tasks": ["13.5"] },
-    { "id": 11, "tasks": ["12.4"] }
+    {
+      "id": 0,
+      "tasks": [
+        "1.1"
+      ]
+    },
+    {
+      "id": 1,
+      "tasks": [
+        "1.2",
+        "1.3",
+        "2.1"
+      ]
+    },
+    {
+      "id": 2,
+      "tasks": [
+        "2.2",
+        "4.1",
+        "6.1",
+        "6.2",
+        "6.5",
+        "6.20",
+        "6.24",
+        "9.1"
+      ]
+    },
+    {
+      "id": 3,
+      "tasks": [
+        "2.3",
+        "2.4",
+        "2.5",
+        "3.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "6.3",
+        "6.9",
+        "6.14",
+        "6.16"
+      ]
+    },
+    {
+      "id": 4,
+      "tasks": [
+        "3.2",
+        "3.3",
+        "3.4",
+        "3.5",
+        "3.6",
+        "6.4",
+        "6.6",
+        "6.7",
+        "6.8",
+        "6.12",
+        "6.13",
+        "6.18",
+        "6.19",
+        "6.21",
+        "6.25",
+        "9.2"
+      ]
+    },
+    {
+      "id": 5,
+      "tasks": [
+        "5",
+        "6.10",
+        "6.11",
+        "6.15",
+        "6.17",
+        "6.22",
+        "6.23",
+        "8.1",
+        "8.3",
+        "9.3",
+        "9.4",
+        "9.5",
+        "10.1",
+        "10.2"
+      ]
+    },
+    {
+      "id": 6,
+      "tasks": [
+        "7",
+        "8.2",
+        "8.4",
+        "8.5",
+        "8.6",
+        "8.7",
+        "8.8",
+        "8.9",
+        "9.6",
+        "10.4",
+        "10.5",
+        "10.6",
+        "10.8",
+        "13.1"
+      ]
+    },
+    {
+      "id": 7,
+      "tasks": [
+        "8.10",
+        "8.11",
+        "10.3",
+        "10.7",
+        "10.9",
+        "10.10",
+        "10.11",
+        "12.1",
+        "13.2"
+      ]
+    },
+    {
+      "id": 8,
+      "tasks": [
+        "11",
+        "12.2",
+        "13.3"
+      ]
+    },
+    {
+      "id": 9,
+      "tasks": [
+        "12.3",
+        "13.4"
+      ]
+    },
+    {
+      "id": 10,
+      "tasks": [
+        "13.5"
+      ]
+    },
+    {
+      "id": 11,
+      "tasks": [
+        "12.4"
+      ]
+    },
+    {
+      "id": 12,
+      "tasks": [
+        "14.1"
+      ]
+    }
   ]
 }
 ```
