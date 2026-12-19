@@ -73,6 +73,11 @@ modules:
           type: number
           required: true
           description: How confident you are, from 0.0 to 1.0.
+        reasoning:
+          title: Reasoning
+          type: string
+          required: true
+          description: One or two sentences, at most 300 characters, on what you weighed beyond the rule counts, such as what the comments say.
         evidenceJson:
           title: Evidence
           type: string

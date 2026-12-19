@@ -40,6 +40,7 @@ interface Block {
   graphContextMissing?: boolean;
   jiraSnapshotMissing?: boolean;
   childrenRead?: number;
+  reasoning?: string;
 }
 
 const call = async <T,>(name: string, payload?: Record<string, unknown>): Promise<T> =>
@@ -145,6 +146,7 @@ const App = () => {
     return (
       <Stack space="space.150">
         <Heading size="small">{SOURCE_TITLE[block.source]}</Heading>
+        {block.reasoning && <Text>{`Agent's reasoning: ${block.reasoning}`}</Text>}
         {block.mode === 'low_confidence' ? (
           <SectionMessage appearance="information" title="No confident intent was detected">
             <Text>There is not enough of a pattern yet to make a suggestion.</Text>

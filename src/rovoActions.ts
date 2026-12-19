@@ -29,6 +29,7 @@ export const MAX_LABEL_LENGTH = 80;
 export const MAX_EXPLANATION_LENGTH = 200;
 export const MAX_SUMMARY_LENGTH = 120;
 export const MAX_COMMENT_LENGTH = 1000;
+export const MAX_REASONING_LENGTH = 300;
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
@@ -134,6 +135,8 @@ export interface AssessmentInput {
   epicKey: string;
   intentLabel: string;
   confidence: number;
+  /** What the agent weighed beyond the rule counts, in one or two sentences. */
+  reasoning: string;
   evidence: Array<{ eventRef: string; explanation: string }>;
   suggestedActions: SuggestedAction[];
 }
@@ -159,6 +162,9 @@ export function validateAssessment(
   if (!isText(input.intentLabel, 1, MAX_LABEL_LENGTH)) failures.push(`intentLabel must be 1 to ${MAX_LABEL_LENGTH} characters.`);
   if (typeof input.confidence !== 'number' || !Number.isFinite(input.confidence) || input.confidence < 0 || input.confidence > 1) {
     failures.push('confidence must be a number from 0.0 to 1.0.');
+  }
+  if (!isText(input.reasoning, 1, MAX_REASONING_LENGTH)) {
+    failures.push(`reasoning must be 1 to ${MAX_REASONING_LENGTH} characters, saying what you weighed beyond the rule counts.`);
   }
 
   if (!Array.isArray(input.evidence)) failures.push('evidence must be a list.');
@@ -223,6 +229,7 @@ export function parseAssessmentInput(raw: Record<string, unknown>): { ok: true; 
       epicKey: typeof raw.epicKey === 'string' ? raw.epicKey : '',
       intentLabel: typeof raw.intentLabel === 'string' ? raw.intentLabel : '',
       confidence: confidence as number,
+      reasoning: typeof raw.reasoning === 'string' ? raw.reasoning : '',
       evidence,
       suggestedActions,
     },
@@ -266,6 +273,7 @@ export async function recordIntentAssessment(
     intentLabel: parsed.input.intentLabel.trim(),
     source: 'rovo_agent',
     confidence: parsed.input.confidence,
+    reasoning: parsed.input.reasoning.trim(),
     evidence,
     findings: [],
     suggestedActions: parsed.input.suggestedActions,

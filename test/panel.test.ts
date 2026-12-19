@@ -84,6 +84,18 @@ describe('panel states', () => {
     expect(view.intentLabel).toBe('Stuck');
   });
 
+  it('shows the agent\'s reasoning in its section, instead of the notes about what the rules worked from', () => {
+    const assessment = { ...sample, source: 'rovo_agent' as const, reasoning: 'Comments ask who owns the work.', lacksGraphContext: true, lacksJiraSnapshot: true, childrenRead: 6 };
+    const view = renderHypothesis(assessment);
+    expect(view.reasoning).toBe('Comments ask who owns the work.');
+    expect(view).not.toHaveProperty('graphContextMissing');
+    expect(view).not.toHaveProperty('jiraSnapshotMissing');
+    expect(view).not.toHaveProperty('childrenRead');
+    const rules = renderHypothesis({ ...sample, reasoning: 'ignored', lacksGraphContext: true, childrenRead: 6 });
+    expect(rules).not.toHaveProperty('reasoning');
+    expect(rules).toMatchObject({ graphContextMissing: true, childrenRead: 6 });
+  });
+
   it('applies the same threshold to an assessment', () => {
     const view = renderPanelState({ kind: 'hypothesis', value: sample }, { ...sample, confidence: 0.2 }, optedIn);
     expect(view.assessment?.mode).toBe('low_confidence');
