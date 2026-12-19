@@ -85,7 +85,7 @@ export async function applySuggestedAction(
 
   try {
     const issueKeys = await execute(deps.jira, hypothesis.epicKey, action);
-    const record: AppliedAction = { userAccountId, actionType: action.type, issueKeys, appliedAt: deps.now().toISOString() };
+    const record: AppliedAction = { actionType: action.type, issueKeys, appliedAt: deps.now().toISOString() };
     await deps.store.set(recordKey(hypothesis.id, action, actionIndex), record);
     return { kind: 'applied', issueKeys };
   } catch (error) {

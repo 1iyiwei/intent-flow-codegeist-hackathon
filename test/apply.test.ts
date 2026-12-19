@@ -60,6 +60,15 @@ describe('applySuggestedAction', () => {
     expect(await loadApplied(store, hypothesisWith([{ type: 'create_child_issues', summaries: ['One', 'Two'] }]))).toEqual([['E-101', 'E-102']]);
   });
 
+  it('stores no user id in the applied record, because the record outlives an opt-out', async () => {
+    const { deps, store } = await setup([{ type: 'add_comment', issueKey: 'E-1', body: 'x' }]);
+    await applySuggestedAction(deps, USER, 'E-1', 'rules', 0);
+    const [key] = await store.listKeys('applied:');
+    const record = await store.get<Record<string, unknown>>(key);
+    expect(Object.keys(record!).sort()).toEqual(['actionType', 'appliedAt', 'issueKeys']);
+    expect(JSON.stringify(record)).not.toContain(USER);
+  });
+
   it('adds a comment and links issues', async () => {
     const { deps, jira } = await setup([
       { type: 'add_comment', issueKey: 'E-1', body: 'Status?' },

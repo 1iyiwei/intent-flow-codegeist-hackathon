@@ -153,7 +153,7 @@ The project is built by one person in a few days, and the owner also wants to le
 1. WHEN a user selects the apply control of a Suggested_Action, THE Intent_Flow SHALL show a confirmation that lists the exact Jira changes before executing them.
 2. WHEN the user confirms, THE Intent_Flow SHALL execute the Suggested_Action using the Jira REST API with the permissions of the invoking user.
 3. WHEN a Suggested_Action of type create child issues is executed, THE Intent_Flow SHALL create each proposed issue under the epic with the proposed summary.
-4. WHEN a Suggested_Action completes, THE Intent_Flow SHALL store an Applied_Action record with the user account ID, action type, created or changed issue keys and timestamp, and SHALL display the resulting issue keys in the Issue_Panel.
+4. WHEN a Suggested_Action completes, THE Intent_Flow SHALL store an Applied_Action record with the action type, created or changed issue keys and timestamp, and without the user account ID, and SHALL display the resulting issue keys in the Issue_Panel.
 5. IF the Jira REST API rejects a change, THEN THE Intent_Flow SHALL display the rejection reason and SHALL keep the Suggested_Action available for retry.
 6. WHEN a user selects the apply control of a Suggested_Action that already has an Applied_Action record for the same Intent_Hypothesis, THE Intent_Flow SHALL show the earlier result and execute no second change.
 

@@ -89,9 +89,11 @@ export interface ConsentRecord {
   updatedAt: string;
 }
 
-/** Records that a suggested action was confirmed and executed, so it is never applied twice. */
+/**
+ * Records that a suggested action was confirmed and executed, so it is never applied twice.
+ * It holds no user id: it outlives an opt-out, so it must not hold personal data.
+ */
 export interface AppliedAction {
-  userAccountId: string;
   actionType: SuggestedActionType;
   issueKeys: string[];
   appliedAt: string;
