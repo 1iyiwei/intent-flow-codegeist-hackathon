@@ -394,6 +394,7 @@ describe('the MCP tool', () => {
       const { deps, store } = await setup({ events: seedEvents(USER, 'E-1', seedAt) });
       const panelDeps = {
         ...deps,
+        consent: createConsentManager(store, () => NOW), // the panel needs opt-in and opt-out, not only the check
         replay: { store, consent: deps.consent, now: () => NOW, sleep: async () => undefined },
         apply: { store, consent: deps.consent, jira: { createChildIssue: vi.fn(), addComment: vi.fn(), linkIssues: vi.fn() }, now: () => NOW },
       };
