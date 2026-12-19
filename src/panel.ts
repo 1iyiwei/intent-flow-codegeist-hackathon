@@ -31,6 +31,8 @@ export interface HypothesisView {
   findingRows: FindingRow[];
   graphContextMissing?: boolean;
   jiraSnapshotMissing?: boolean;
+  /** How many child issues the snapshot found, so a reader can see what the result was based on. */
+  childrenRead?: number;
 }
 
 export interface PanelViewModel {
@@ -42,6 +44,7 @@ export interface PanelViewModel {
   findingRows?: FindingRow[];
   graphContextMissing?: boolean;
   jiraSnapshotMissing?: boolean;
+  childrenRead?: number;
   errorCategory?: string;
   /** A Rovo agent assessment, shown in its own section. */
   assessment?: HypothesisView;
@@ -69,11 +72,15 @@ export function renderHypothesis(h: IntentHypothesis): HypothesisView {
     mode: confident ? 'confident' : 'low_confidence',
     source: h.source,
     createdAt: h.createdAt,
-    ...(confident ? { intentLabel: h.intentLabel, confidencePercent: Math.round(h.confidence * 100), suggestedActions: h.suggestedActions } : {}),
+    // Below the threshold the closest match is still shown, so a reader can see how near it was, but the actions are not.
+    intentLabel: h.intentLabel,
+    confidencePercent: Math.round(h.confidence * 100),
+    ...(confident ? { suggestedActions: h.suggestedActions } : {}),
     evidenceRows: h.evidence.map((item) => evidenceRow(item.eventRef, item.explanation, item.seeded === true)),
     findingRows: h.findings.map((f) => ({ issueKey: f.issueKey, text: f.text })),
     ...(h.lacksGraphContext ? { graphContextMissing: true } : {}),
     ...(h.lacksJiraSnapshot ? { jiraSnapshotMissing: true } : {}),
+    ...(typeof h.childrenRead === 'number' ? { childrenRead: h.childrenRead } : {}),
   };
 }
 

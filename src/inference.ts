@@ -94,6 +94,7 @@ export async function requestInference(
       // Requirement 4.3: an error and an empty result both count as missing context.
       lacksGraphContext: related.errored || related.artifacts.length === 0 || pageEdits.errored,
       lacksJiraSnapshot: snapshot.errored,
+      childrenRead: snapshot.errored ? null : snapshot.children.length,
     };
     await deps.store.set(hypothesisKey(userAccountId, epicKey), hypothesis);
 

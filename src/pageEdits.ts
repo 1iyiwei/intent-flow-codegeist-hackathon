@@ -1,5 +1,6 @@
 import { MS_PER_DAY } from './events';
 import { truncateExcerpt } from './captureCore';
+import { tidy } from './intents/common';
 import type { PageEditResult } from './inference';
 import type { ActivityEvent } from './types';
 
@@ -83,7 +84,9 @@ export function pageVersionsToEvents(
   userAccountId: string,
   epicKey: string,
   now: Date,
+  title?: string,
 ): ActivityEvent[] {
+  const readableTitle = title ? tidy(title, 120) : '';
   const cutoff = now.getTime() - PAGE_EDIT_WINDOW_MS;
   const events: ActivityEvent[] = [];
   for (const version of versions) {
@@ -97,6 +100,7 @@ export function pageVersionsToEvents(
       epicKey,
       timestamp: new Date(time).toISOString(),
       excerpt: truncateExcerpt(version.message ?? ''),
+      ...(readableTitle ? { artifactTitle: readableTitle } : {}),
     });
   }
   return events;
@@ -117,19 +121,23 @@ export async function readLinkedPageEdits(
 ): Promise<PageEditResult> {
   const events: ActivityEvent[] = [];
   const pageIds: string[] = [];
+  const titles = new Map<string, string>();
 
   try {
     for (const issueKey of [epicKey, ...childKeys.slice(0, MAX_CHILDREN_READ)]) {
       if (pageIds.length >= MAX_PAGES) break;
       for (const link of await sources.getRemoteLinks(issueKey)) {
         const id = pageIdFromRemoteLink(link, siteHost);
-        if (id && !pageIds.includes(id) && pageIds.length < MAX_PAGES) pageIds.push(id);
+        if (id && !pageIds.includes(id) && pageIds.length < MAX_PAGES) {
+          pageIds.push(id);
+          if (link.object?.title) titles.set(id, link.object.title);
+        }
       }
     }
 
     for (const pageId of pageIds) {
       try {
-        events.push(...pageVersionsToEvents(pageId, await sources.getPageVersions(pageId), userAccountId, epicKey, now));
+        events.push(...pageVersionsToEvents(pageId, await sources.getPageVersions(pageId), userAccountId, epicKey, now, titles.get(pageId)));
       } catch (error) {
         if (!(error instanceof PageSkipped)) throw error;
       }

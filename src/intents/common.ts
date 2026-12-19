@@ -13,7 +13,9 @@ export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export function describeEvent(event: ActivityEvent): string {
   switch (event.actionType) {
     case 'page_updated':
-      return `You edited a linked Confluence page (${event.artifactKey}).`;
+      return event.artifactTitle
+        ? `You edited the linked Confluence page "${event.artifactTitle}".`
+        : `You edited a linked Confluence page (${event.artifactKey}).`;
     case 'issue_commented':
       return `You commented on ${event.artifactKey}.`;
     case 'issue_transitioned':

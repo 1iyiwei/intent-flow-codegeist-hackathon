@@ -113,11 +113,12 @@ describe('panel properties', () => {
   });
 
   // Feature: intent-flow, Property 19: Low-confidence hypotheses hide suggested actions
-  test.prop([lowArb], runs)('Property 19: a low-confidence result has no actions field at all', (h) => {
+  test.prop([lowArb], runs)('Property 19: a low-confidence result has no actions field at all, but shows the closest match', (h) => {
     const view = renderPanelState({ kind: 'hypothesis', value: h }, null, optedIn);
     expect(view.mode).toBe('low_confidence');
     expect(view).not.toHaveProperty('suggestedActions');
-    expect(view).not.toHaveProperty('intentLabel');
+    expect(view.intentLabel).toBe(h.intentLabel);
+    expect(view.confidencePercent).toBe(Math.round(h.confidence * 100));
     expect(renderHypothesis(h)).not.toHaveProperty('suggestedActions');
   });
 });

@@ -13,6 +13,7 @@ export interface ActivityEvent {
   epicKey: string | null; // the epic this artifact belongs to, when it can be resolved
   timestamp: string; // ISO 8601
   excerpt: string; // at most 280 characters
+  artifactTitle?: string; // a readable name for the artifact, when known (for example a page title)
   seeded?: boolean; // true for events written by the replay command
 }
 
@@ -77,6 +78,7 @@ export interface IntentHypothesis {
   suggestedActions: SuggestedAction[];
   lacksGraphContext: boolean;
   lacksJiraSnapshot: boolean;
+  childrenRead?: number | null; // how many child issues the Jira snapshot found, null when it failed
   createdAt: string;
 }
 

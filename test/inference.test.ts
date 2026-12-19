@@ -220,3 +220,21 @@ describe('inference properties', () => {
     },
   );
 });
+
+describe('children read', () => {
+  it('records how many child issues the snapshot found, and null when it failed', async () => {
+    const found = await (async () => {
+      const { deps, store, consent } = setup({ readSnapshot: async () => ({ children: [child({ key: 'S-1' }), child({ key: 'S-2' })], errored: false }) });
+      await consent.optIn(USER);
+      await store.set(eventsKey(USER), seededLikeEvents());
+      return requestInference(deps, USER, 'E-1');
+    })();
+    expect(found.kind === 'hypothesis' && found.value.childrenRead).toBe(2);
+
+    const { deps, store, consent } = setup({ readSnapshot: async () => ({ children: [], errored: true }) });
+    await consent.optIn(USER);
+    await store.set(eventsKey(USER), seededLikeEvents());
+    const failed = await requestInference(deps, USER, 'E-1');
+    expect(failed.kind === 'hypothesis' && failed.value.childrenRead).toBeNull();
+  });
+});

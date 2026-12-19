@@ -39,6 +39,7 @@ interface Block {
   findingRows: FindingRow[];
   graphContextMissing?: boolean;
   jiraSnapshotMissing?: boolean;
+  childrenRead?: number;
 }
 
 const call = async <T,>(name: string, payload?: Record<string, unknown>): Promise<T> =>
@@ -147,6 +148,9 @@ const App = () => {
         {block.mode === 'low_confidence' ? (
           <SectionMessage appearance="information" title="No confident intent was detected">
             <Text>There is not enough of a pattern yet to make a suggestion.</Text>
+            {block.intentLabel && (
+              <Text>{`Closest match: ${block.intentLabel} (${block.confidencePercent ?? 0}%). A suggestion needs at least 60%.`}</Text>
+            )}
           </SectionMessage>
         ) : (
           <Stack space="space.100">
@@ -181,6 +185,9 @@ const App = () => {
           </SectionMessage>
         )}
 
+        {typeof block.childrenRead === 'number' && (
+          <Text>{`Based on your recent activity and ${block.childrenRead} child issue${block.childrenRead === 1 ? '' : 's'} of this epic.`}</Text>
+        )}
         <Heading size="xsmall">Why I think this</Heading>
         <Stack space="space.050">
           {block.findingRows.map((row) => (

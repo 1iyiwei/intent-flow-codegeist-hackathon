@@ -164,3 +164,25 @@ describe('readLinkedPageEdits', () => {
     expect(result.events.map((e) => e.artifactKey).sort()).toEqual(['3735854', '3735867']);
   });
 });
+
+describe('page titles', () => {
+  const version: PageVersion = { number: 1, authorId: USER, createdAt: new Date(NOW.getTime() - 1000).toISOString() };
+
+  it('puts the page title on the event, shortened, when it is known', () => {
+    expect(pageVersionsToEvents('55', [version], USER, 'E-1', NOW, '  Project   plan ')[0].artifactTitle).toBe('Project plan');
+    expect(pageVersionsToEvents('55', [version], USER, 'E-1', NOW, 'x'.repeat(300))[0].artifactTitle!.length).toBeLessThanOrEqual(120);
+    expect(pageVersionsToEvents('55', [version], USER, 'E-1', NOW)[0]).not.toHaveProperty('artifactTitle');
+  });
+
+  it('takes the title from the remote link of each page', async () => {
+    const s: PageEditSources = {
+      getRemoteLinks: async () => [linkedFromConfluence, attachedFromJira],
+      getPageVersions: async () => [version],
+    };
+    const result = await readLinkedPageEdits(s, HOST, 'E-1', [], USER, NOW);
+    expect(Object.fromEntries(result.events.map((e) => [e.artifactKey, e.artifactTitle]))).toEqual({
+      '3735867': 'Intent flow - meeting notes',
+      '3735854': 'project plan',
+    });
+  });
+});
