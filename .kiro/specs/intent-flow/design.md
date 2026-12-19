@@ -514,8 +514,8 @@ All records live in Forge `key-value` storage (`Activity_Store`), namespaced by 
 // assessment:{userAccountId}:{epicKey}   -> IntentHypothesis (most recent, source 'rovo_agent')
 // applied:{hypothesisId}:{actionType}    -> AppliedAction
 
+// No user id: this record is kept after an opt-out, so it must hold no personal data.
 interface AppliedAction {
-  userAccountId: string;
   actionType: SuggestedAction['type'];
   issueKeys: string[];
   appliedAt: string;
