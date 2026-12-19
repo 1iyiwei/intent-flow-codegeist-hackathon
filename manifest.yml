@@ -20,7 +20,6 @@ modules:
       events:
         - avi:jira:updated:issue
         - avi:jira:commented:issue
-        - avi:confluence:updated:page
   rovo:agent:
     - key: intent-flow-agent
       name: Intent Flow
@@ -57,7 +56,6 @@ permissions:
   scopes:
     - read:jira-work
     - write:jira-work
-    - read:confluence-content.summary
     - storage:app
 app:
   runtime:
