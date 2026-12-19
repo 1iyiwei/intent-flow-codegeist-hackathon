@@ -150,7 +150,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 6.19 Write property test for registry extensibility
     - **Property 31: A newly registered intent is selected without other changes**
     - **Validates: Requirements 17.1, 17.2, 17.3**
-  - [ ] 6.20 Implement the Jira Snapshot Reader
+  - [x] 6.20 Implement the Jira Snapshot Reader
     - Implement `readJiraSnapshot` with at most three searches: the epic's children (up to 50) with status and category, then one `NOT status CHANGED AFTER -7d` query for the In Progress children and one `-5d` query for the review children
     - Implement the pure `buildSnapshot`, and return `{ children: [], errored: true }` on any error
     - Verify on a real Jira site that `parent = <EPIC>` returns the children and that the staleness queries flag the right issues, and record the result in LEARNING.md
@@ -241,7 +241,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - _Requirements: 11.1, 11.5, 11.6_
 
 - [ ] 10. Implement the Rovo agent and MCP tool
-  - [ ] 10.1 Implement the Rovo agent and the context action
+  - [x] 10.1 Implement the Rovo agent and the context action
     - Define the `rovo:agent` module with a prompt that accepts the question and equivalent phrasings with an optional epic key, and sends apply requests to the Issue Panel
     - Implement `getIntentContext`: for the named epic, or the most recently active epic when none is named, return the features, the Event_Window events, up to 10 related titles, the rule-based hypothesis and the registry's known intents
     - Run an inference when no rule-based hypothesis is stored, return an opt-in-required result when consent is missing, and perform no Jira change
@@ -268,7 +268,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Explain the trust boundary: why excerpts are untrusted input to the model, and what the validator and the confirmation step do and do not protect against
     - Check the current docs and mark each section Preview where applicable
     - _Requirements: 16.2, 16.3, 16.4, 16.5_
-  - [ ] 10.8 Implement the record action and assessment validation
+  - [x] 10.8 Implement the record action and assessment validation
     - Implement the pure `validateAssessment` with the checks in Requirement 18.2 and one failure message per violated check
     - Implement `recordIntentAssessment`: require opt-in and at least 3 window events, validate, then store the assessment with source `rovo_agent` under its own key without touching the rule-based hypothesis
     - Register the action with the agent using the `CREATE` action verb, with a description that tells the model to cite only event references from the context output, and perform no Jira change
