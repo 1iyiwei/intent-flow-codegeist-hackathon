@@ -33,6 +33,11 @@ modules:
     - key: personal-data-report
       function: personalDataReport
       interval: week
+  rovo:mcp:
+    - key: intent-flow-mcp
+      name: Intent Flow
+      tools:
+        - get-intent-context
   rovo:agent:
     - key: intent-flow-agent
       name: Intent Flow
@@ -116,6 +121,13 @@ permissions:
     - storage:app
     - read:page:confluence
 app:
+  rovo:
+    tag: intflow
+    description: Infers what a user is trying to do on a Jira epic from their recent activity
+    keywords:
+      - intent
+      - jira-epics
+      - next-steps
   runtime:
     name: nodejs26.x
     memoryMB: 256

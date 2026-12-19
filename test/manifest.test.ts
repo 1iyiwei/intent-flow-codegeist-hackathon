@@ -7,6 +7,7 @@ import { parse } from 'yaml';
 // network access, no external model, no separate backend, and a manifest Forge will accept.
 
 const manifest = parse(readFileSync(resolve('manifest.yml'), 'utf8')) as {
+  app: { rovo?: { tag: string; description: string; keywords: string[] } };
   modules: Record<string, Array<Record<string, any>>>;
   permissions?: { scopes?: string[]; external?: unknown };
   resources: Array<{ key: string; path: string }>;
@@ -44,6 +45,25 @@ describe('manifest', () => {
     const functionKeys = manifest.modules.function.map((f) => f.key);
     for (const action of manifest.modules.action) expect(functionKeys).toContain(action.function);
     expect(manifest.resources.map((r) => r.key)).toContain(String(agent.prompt).replace('resource:', '').split(';')[0]);
+  });
+
+  it('exposes only read actions as MCP tools, and each tool is a real action', () => {
+    const [mcp] = manifest.modules['rovo:mcp'];
+    expect(String(mcp.name).length).toBeLessThanOrEqual(30);
+    const actions = new Map(manifest.modules.action.map((a) => [a.key, a]));
+    expect(mcp.tools.length).toBeGreaterThan(0);
+    for (const tool of mcp.tools) {
+      expect(actions.has(tool), tool).toBe(true);
+      expect(actions.get(tool)!.actionVerb, tool).toBe('GET');
+      expect(String(tool).length).toBeLessThan(64);
+    }
+  });
+
+  it('defines app.rovo metadata within Atlassian\'s limits, which rovo:mcp requires from January 2027', () => {
+    const rovo = manifest.app.rovo!;
+    expect(rovo.tag.length).toBeLessThanOrEqual(8);
+    expect(rovo.description.length).toBeLessThanOrEqual(100);
+    expect(rovo.keywords.join('').length).toBeLessThanOrEqual(50);
   });
 
   it('asks for only the scopes the app uses', () => {
