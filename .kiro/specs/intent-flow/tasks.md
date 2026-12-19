@@ -180,7 +180,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Implement the Issue Panel and one-click apply
-  - [ ] 8.1 Implement `renderHypothesis` and `renderPanelState`
+  - [x] 8.1 Implement `renderHypothesis` and `renderPanelState`
     - Produce view models for the consent prompt, loading, confident, low-confidence, insufficient and error states
     - Omit suggested actions below the 0.6 threshold, include the graph-context and Jira-snapshot notice flags, list findings next to the evidence, and mark seeded evidence as demo data
     - Render a stored Rovo assessment through the same `renderHypothesis` function as a separate view labeled with its source and creation time
@@ -190,26 +190,26 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Render the consent prompt, loading indicator, "Why I think this" section, error category with retry, refresh, the graph-context and Jira-snapshot notices, the replay control, and the separate Rovo assessment section
     - Wire opt-in, opt-out, inference, refresh, apply and replay to resolvers
     - _Requirements: 1.2, 1.3, 1.4, 7.2, 7.5, 7.6, 11.6_
-  - [ ] 8.3 Implement the apply flow
+  - [x] 8.3 Implement the apply flow
     - Build a confirmation that lists the exact Jira changes, execute create child issues, add issue link and add comment as the invoking user, and store an `Applied_Action` with the issue keys
     - Return the earlier result without a second Jira call when an `Applied_Action` already exists, and keep the action retryable when Jira rejects a change
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
-  - [ ]* 8.4 Write property test for confident rendering
+  - [x]* 8.4 Write property test for confident rendering
     - **Property 17: Confident hypothesis rendering is complete**
     - **Validates: Requirements 7.1**
-  - [ ]* 8.5 Write property test for evidence rendering
+  - [x]* 8.5 Write property test for evidence rendering
     - **Property 18: Evidence rendering includes all required fields**
     - **Validates: Requirements 7.3, 11.4**
-  - [ ]* 8.6 Write property test for low-confidence rendering
+  - [x]* 8.6 Write property test for low-confidence rendering
     - **Property 19: Low-confidence hypotheses hide suggested actions**
     - **Validates: Requirements 7.4**
-  - [ ]* 8.7 Write property test for the apply confirmation
+  - [x]* 8.7 Write property test for the apply confirmation
     - **Property 21: Apply confirmation reflects the exact action**
     - **Validates: Requirements 8.1**
-  - [ ]* 8.8 Write property test for child issue creation
+  - [x]* 8.8 Write property test for child issue creation
     - **Property 22: Creating child issues produces one issue per summary under the epic**
     - **Validates: Requirements 8.3**
-  - [ ]* 8.9 Write property test for apply idempotency
+  - [x]* 8.9 Write property test for apply idempotency
     - **Property 23: Re-applying an already-applied action is a no-op**
     - **Validates: Requirements 8.6**
   - [ ]* 8.10 Write unit tests for panel flows and apply wiring
@@ -219,24 +219,24 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Cover what UI Kit and the issue panel module are, what `asUser()` does for the Jira REST call, the JQL history operators and why `statusCategoryChangedDate` cannot see a status change inside one category, and the official docs links
     - _Requirements: 16.2, 16.3, 16.5_
 
-- [ ] 9. Implement the seeded demo and Replay Command
-  - [ ] 9.1 Create the Seed_Dataset
+- [x] 9. Implement the seeded demo and Replay Command
+  - [x] 9.1 Create the Seed_Dataset
     - Write at least 12 deterministic events (for example 3 linked page edits, 5 child comments and 4 issue updates) that depict a user preparing to split one epic
     - _Requirements: 11.1_
-  - [ ] 9.2 Implement `replaySeedDataset`
+  - [x] 9.2 Implement `replaySeedDataset`
     - Shift timestamps so the newest event equals the current time, preserving gaps
     - Tag events `seeded`, delete earlier seeded events first so repeats leave one copy, and write nothing and report opt-in required for a user without opt-in
     - _Requirements: 11.2, 11.3, 11.4, 11.6_
-  - [ ]* 9.3 Implement the timed replay option (stretch)
+  - [x]* 9.3 Implement the timed replay option (stretch)
     - Write the events one at a time with a delay between them, so a demo video can show the hypothesis updating live
     - _Requirements: 11.5_
-  - [ ]* 9.4 Write property test for timestamp shifting
+  - [x]* 9.4 Write property test for timestamp shifting
     - **Property 27: Replay timestamp shift preserves relative spacing**
     - **Validates: Requirements 11.2**
-  - [ ]* 9.5 Write property test for replay idempotence
+  - [x]* 9.5 Write property test for replay idempotence
     - **Property 28: Replay is idempotent**
     - **Validates: Requirements 11.3**
-  - [ ]* 9.6 Write unit tests for the seed data and replay
+  - [x]* 9.6 Write unit tests for the seed data and replay
     - Assert at least 12 events, that `classify` returns epic split with confidence of at least 0.6 on the dataset, timed sequencing with short delays, and the blocked replay without opt-in
     - _Requirements: 11.1, 11.5, 11.6_
 
