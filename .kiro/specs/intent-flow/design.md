@@ -495,11 +495,21 @@ The grounding prompt text is a constant checked by a unit test.
 
 ### MCP Tool
 
-Exposes the same `IntentHypothesis` over MCP. No separate inference path exists, so the MCP output and the panel data are the same object by construction (Requirement 10.2).
+The MCP tool is the `get-intent-context` action, listed in a `rovo:mcp` module (Preview). No new code path exists: its `rulesHypothesis` is the stored hypothesis the panel renders, so the MCP output and the panel data are the same object by construction (Requirement 10.2). Only this read action is exposed (Requirement 10.4). The record action is not, so an external client can read results but not write them.
 
-```typescript
-function mcpGetIntent(epicKey: string, userAccountId: string): Promise<{ ok: true; hypothesis: IntentHypothesis } | { ok: false; error: 'opt_in_required' }>;
+```yaml
+rovo:mcp:
+  - key: intent-flow-mcp
+    name: Intent Flow
+    tools: [get-intent-context]
+app:
+  rovo:            # required for rovo:mcp from January 5, 2027
+    tag: intflow   # at most 8 characters
+    description: ...   # at most 100 characters
+    keywords: [intent, jira-epics, next-steps]   # at most 50 characters together
 ```
+
+The tool is available to custom agents in Rovo Studio. Third-party MCP clients can connect at `https://mcp.atlassian.com/forge/<appId>` after a site admin turns the tool on under the app's details in Atlassian Administration. Calls run as the connecting user, and the handler takes the user from the platform context, as for the agent.
 
 ### Replay Command
 
@@ -702,7 +712,7 @@ For any set of events across epics, calling `getIntentContext` with no epic key 
 
 ### Property 26: MCP output matches the Issue Panel's underlying data
 
-For any `IntentHypothesis`, the object returned by `mcpGetIntent` is structurally equal to the hypothesis given to `renderPanelState` for the confident view.
+For any activity and either order of calls, the `rulesHypothesis` returned by the MCP tool equals the stored hypothesis the panel renders, and rendering either gives the same view.
 
 **Validates: Requirements 10.2**
 

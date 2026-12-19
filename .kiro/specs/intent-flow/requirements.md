@@ -33,7 +33,7 @@ The project is built by one person in a few days, and the owner also wants to le
 - **Applied_Action**: A Suggested_Action that the user confirmed and that Intent_Flow executed.
 - **Issue_Panel**: The Forge Jira issue panel and issue context modules that display the Intent_Hypothesis for the current issue. They show the same content. The issue context module appears as a collapsible group on the right side of the issue and is visible by default, while an issue panel is hidden until a user opens it from the issue's Apps menu.
 - **Rovo_Agent**: The Rovo agent module of Intent_Flow that answers questions about what the user is probably trying to do.
-- **MCP_Tool**: The Rovo action exposed through the Atlassian MCP integration that returns an Intent_Hypothesis.
+- **MCP_Tool**: The Context_Action, exposed as a tool through the app's rovo:mcp module, so that custom agents in Rovo Studio and third-party MCP clients can read the Intent_Hypothesis of an epic.
 - **Teamwork_Graph_Client**: The Intent_Flow component that reads related artifacts of an issue from the Teamwork Graph API.
 - **Consent_Record**: A stored per-user flag indicating whether the user opted in to activity tracking.
 - **Seed_Dataset**: A bundled, deterministic set of Activity_Events used to demonstrate the app without prior activity.
@@ -179,9 +179,10 @@ The project is built by one person in a few days, and the owner also wants to le
 
 #### Acceptance Criteria
 
-1. THE Intent_Flow SHALL expose the MCP_Tool that accepts an epic key and returns the Intent_Hypothesis as JSON.
+1. THE Intent_Flow SHALL expose the Context_Action as the MCP_Tool through a rovo:mcp module, which accepts an epic key and returns the rule-based Intent_Hypothesis, with the context it was based on, as JSON.
 2. WHEN the MCP_Tool is invoked for a user with opt-in status, THE MCP_Tool SHALL return the same Intent_Hypothesis structure that the Issue_Panel displays.
 3. IF the MCP_Tool is invoked for a user without opt-in status, THEN THE MCP_Tool SHALL return an error that states opt-in is required.
+4. THE Intent_Flow SHALL expose as MCP tools only actions that read data, and SHALL define the app-level Rovo metadata (a tag, a description and keywords) that Atlassian requires of apps with a rovo:mcp module.
 
 ### Requirement 11: Seeded and Replayed Demo Activity
 

@@ -191,7 +191,17 @@ The prompt is a text file (`resources/agent/prompts/intent-flow.txt`) with tests
 3. The agent cannot change Jira. A test follows the imports of both action handlers and fails if they can reach the code that writes to Jira.
 4. Nothing changes in Jira until the user confirms the exact change in the panel, and the panel labels which result came from the agent.
 
-The optional MCP tool was not built.
+## Rovo MCP
+
+**What it is.** The [`rovo:mcp` module](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) (Preview) lists existing actions as tools. Custom agents built in Rovo Studio can add them, and third-party MCP clients can connect to `https://mcp.atlassian.com/forge/<appId>` once a site admin turns the tools on in Atlassian Administration.
+
+**How Intent Flow uses it.** It lists one tool, `get-intent-context`, the same action the Intent Flow agent uses. No new code was needed: the tool returns the stored rule-based result, which is the object the panel shows. The record action is not listed, so an outside client can read results but not write them.
+
+**Things worth knowing.**
+
+- **From January 5, 2027, `rovo:mcp` needs `app.rovo` metadata**: a tag of up to 8 characters, a description of up to 100, and keywords totalling at most 50. We added it now, so later deploys are not blocked. A manifest test checks the limits.
+- **External exposure is off by default**, per site, and calls run with the connecting user's own permissions.
+- **The action context differs by caller.** In Rovo chat on an issue, the payload carries the issue in `context.jira`. An outside client has no page, so the tool falls back to the epic key it is given, or to the user's most recently active epic.
 
 ## Personal data reporting
 
