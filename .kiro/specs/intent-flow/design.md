@@ -32,7 +32,7 @@ graph TB
         SNAP[Jira Snapshot Reader]
         PER[Page Edit Reader]
         IE[Inference Engine<br/>Intent Registry + Scoring Rules]
-        Panel[Issue Panel<br/>Jira issue panel module]
+        Panel[Issue Panel<br/>Jira issue panel and issue context modules]
         Rovo[Rovo Agent<br/>Context + Record actions]
         MCP[MCP Tool]
         Replay[Replay Command]
@@ -149,6 +149,7 @@ interface ActivityEvent {
   epicKey: string | null;
   timestamp: string;         // ISO 8601
   excerpt: string;           // <= 280 chars
+  artifactTitle?: string;    // a readable name, such as a page title, when known
   seeded?: boolean;          // true for Replay_Command events
 }
 
@@ -226,7 +227,7 @@ function buildSnapshot(
 `readJiraSnapshot` makes at most three searches:
 
 1. `parent = <EPIC>`, returning the status and status category of up to 50 children.
-2. For the children in the In Progress category, `key in (...) AND NOT status CHANGED AFTER -7d`. The keys returned are the stale ones.
+2. For the children in the In Progress category that are not in a review status, `key in (...) AND NOT status CHANGED AFTER -7d`. The keys returned are the stale ones. A status such as "In Review" is filed by Jira under the In Progress category, so it is excluded here and counted in the review group instead.
 3. For the children whose status name contains "review" (case-insensitive), `key in (...) AND NOT status CHANGED AFTER -5d`.
 
 It does not use `statusCategoryChangedDate`. That field changes only when the status category changes, so a move from In Progress to In Review inside the same category leaves it untouched (see [JRACLOUD-79646](https://jira.atlassian.com/browse/JRACLOUD-79646)). The JQL history operator `status CHANGED` sees every status change, and a [community post](https://community.atlassian.com/forums/discussion/3319619/in-progress-for-more-than-2-days-what-jql-can-answer-and-what-it-cant) recommends the `NOT status CHANGED AFTER` form for exact-status aging. Two details are unverified and must be checked on a real site: that `parent = <EPIC>` returns the children in both company-managed and team-managed projects, and the exact behavior of `NOT status CHANGED AFTER`. Any error returns `{ children: [], errored: true }`, and the engine continues with the snapshot counts at 0 (Requirement 3.8).
@@ -254,12 +255,12 @@ function pageVersionsToEvents(
 
 `readLinkedPageEdits` works in two steps, both as the invoking user (`asUser()`):
 
-1. Read the Jira remote links (`GET /rest/api/3/issue/{key}/remotelink`) of the epic and of up to 10 of its children, taken from the snapshot, and keep up to 10 pages in total. A link counts as a page when its URL is on the site's own host and matches `/wiki/spaces/{space}/pages/{id}`; the page ID is the number after `pages/`. Other links are ignored, including whiteboards and external URLs.
+1. Read the Jira remote links (`GET /rest/api/3/issue/{key}/remotelink`) of the epic and of up to 10 of its children, taken from the snapshot, and keep up to 10 pages in total. A link counts as a page when its URL is on the site's own host and matches one of two shapes seen on a real site: `/wiki/spaces/{space}/pages/{id}/{title}` (a page attached from Jira, stored as a plain web link with an empty `application`), or `/wiki/pages/viewpage.action?pageId={id}` (a page linked from Confluence, stored with application type `com.atlassian.confluence` and a global id such as `appId=...&pageId={id}`). For a Confluence link whose URL is a short link that cannot be parsed, the page id is read from the global id. Other links are ignored, including whiteboards and external URLs.
 2. For each page, read its version history through the Confluence REST API and keep the versions authored by the user within the last 7 days.
 
 Each kept version becomes an `ActivityEvent` with `actionType: 'page_updated'`, `artifactType: 'confluence_page'`, the page ID as `artifactKey`, the version time as `timestamp`, the version message (or an empty string) as `excerpt`, and the epic key. Nothing is stored. A page that the user may not read, or that no longer exists (a "forbidden" or "not found" answer), is skipped and the other pages are still read, because that is normal in a shared wiki and is not a failure (Requirement 3.10). Any other error, including a failure to read the remote links, stops the reader and returns the events read so far with `errored: true` (Requirement 3.11).
 
-The remote-link step is the weakest part. On the demo site, adding a Confluence page through Jira's "Add a link" dialog produces a plain web link, with a URL and no Confluence application type, so the reader recognizes pages by URL pattern. A [Jira ticket](https://jira.atlassian.com/browse/JRASERVER-67392) also reports that remote links to Confluence pages may lack titles, so the reader relies on the page ID, not the title. If the child keys are not available because the snapshot failed, only the epic's own links are read. Three details are unverified and must be checked on the demo site before relying on them: that a Jira-side function can call the Confluence REST API as the user, that the page URLs on the site follow the pattern the reader parses, and the exact scope name (a community answer names `read:page:confluence`, to be confirmed with `forge lint`). If the cross-product call does not work, the fallback is that page edits come only from the seeded demo data.
+The remote-link step is the weakest part. On the demo site, a page attached from Jira produces a plain web link with no Confluence application type, and a page linked from Confluence produces a Confluence link with a different URL shape, so the reader recognizes pages by URL pattern and falls back to the global id. A [Jira ticket](https://jira.atlassian.com/browse/JRASERVER-67392) also reports that remote links to Confluence pages may lack titles, so the reader relies on the page ID, not the title. If the child keys are not available because the snapshot failed, only the epic's own links are read. Two details are unverified and must be checked on the demo site before relying on them: that a Jira-side function can call the Confluence REST API as the user, and that the version-history call works with the `read:page:confluence` scope, which the Confluence API documentation names for this endpoint. If the cross-product call does not work, the fallback is that page edits come only from the seeded demo data.
 
 ### Intent Registry and Inference Engine
 
@@ -318,6 +319,7 @@ interface IntentHypothesis {
   suggestedActions: SuggestedAction[];
   lacksGraphContext: boolean;
   lacksJiraSnapshot: boolean;
+  childrenRead?: number | null;   // how many child issues the snapshot found, null when it failed
   createdAt: string;
 }
 
@@ -405,7 +407,7 @@ interface PanelViewModel {
 }
 ```
 
-Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
+Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The closest intent and its percentage are still included, so a reader can see how near the result was. The view also carries `childrenRead`, shown as "based on N child issues" (Requirement 7.10). The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
 
 ### Apply Action flow
 
@@ -456,8 +458,12 @@ type RecordResult =
   | { kind: 'insufficient_data' };
 function recordIntentAssessment(userAccountId: string, input: AssessmentInput): Promise<RecordResult>;
 
-// Pure and independently testable (Requirement 18.2):
-function validateAssessment(input: AssessmentInput, window: ActivityEvent[]): { ok: true; hypothesis: Omit<IntentHypothesis, 'id' | 'createdAt'> } | { ok: false; failures: string[] };
+// Pure and independently testable (Requirement 18.2). `allowedIssueKeys` are the epic and its children.
+function validateAssessment(input: AssessmentInput, window: ActivityEvent[], allowedIssueKeys: readonly string[]): { ok: true } | { ok: false; failures: string[] };
+
+// Rovo action inputs can only be text, numbers and booleans, so the model sends the evidence and the
+// actions as JSON text (`evidenceJson`, `actionsJson`). This reads them back and names anything unreadable.
+function parseAssessmentInput(raw: Record<string, unknown>): { ok: true; input: AssessmentInput } | { ok: false; failures: string[] };
 ```
 
 With no `epicKey`, the epic is the one with the most recently timestamped `Activity_Event` for that user. `getIntentContext` runs `requestInference` when no rule-based hypothesis is stored for the epic (Requirement 9.3). Neither action calls the Jira REST API (Requirements 9.5, 18.5). The agent has no apply action. For apply requests its prompt directs the user to the Issue Panel.
@@ -641,7 +647,7 @@ For any list of evidence items resolved against their events, `evidenceRows` has
 
 ### Property 19: Low-confidence hypotheses hide suggested actions
 
-For any hypothesis with `confidence < 0.6`, `renderPanelState` returns `mode: 'low_confidence'` and the view model has no `suggestedActions` field.
+For any hypothesis with `confidence < 0.6`, `renderPanelState` returns `mode: 'low_confidence'`, the view model has no `suggestedActions` field, and it still carries the intent label and the rounded percentage.
 
 **Validates: Requirements 7.4**
 

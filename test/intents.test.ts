@@ -240,3 +240,12 @@ describe('intent properties', () => {
     if (result.intentId === 'preparing_to_split_epic') expect(result.findings).toEqual([]);
   });
 });
+
+describe('evidence wording', () => {
+  it('names a page by its title when known, and by its id otherwise', () => {
+    const [titled] = epicSplit.selectEvidence([makeEvent({ actionType: 'page_updated', artifactKey: '77', artifactTitle: 'Design doc' })]);
+    expect(titled.explanation).toBe('You edited the linked Confluence page "Design doc".');
+    const [plain] = epicSplit.selectEvidence([makeEvent({ actionType: 'page_updated', artifactKey: '77' })]);
+    expect(plain.explanation).toBe('You edited a linked Confluence page (77).');
+  });
+});

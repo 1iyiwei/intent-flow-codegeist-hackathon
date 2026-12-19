@@ -17,7 +17,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - README sections: the single loop, architecture, setup steps, Replay_Command usage
     - LEARNING.md with a short intro and the section for Forge functions and the manifest, including what the manifest declares and a link to the official docs
     - _Requirements: 14.2, 16.1, 16.2, 16.3, 16.5_
-  - [ ]* 1.3 Write the manifest smoke test
+  - [x]* 1.3 Write the manifest smoke test
     - Assert that the manifest has no Forge Remote, no `llm` module and no external fetch permission, and that source files contain no secret-like strings
     - _Requirements: 6.1, 6.2, 12.1, 12.2_
 
@@ -150,12 +150,12 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 6.19 Write property test for registry extensibility
     - **Property 31: A newly registered intent is selected without other changes**
     - **Validates: Requirements 17.1, 17.2, 17.3**
-  - [ ] 6.20 Implement the Jira Snapshot Reader
+  - [x] 6.20 Implement the Jira Snapshot Reader
     - Implement `readJiraSnapshot` with at most three searches: the epic's children (up to 50) with status and category, then one `NOT status CHANGED AFTER -7d` query for the In Progress children and one `-5d` query for the review children
     - Implement the pure `buildSnapshot`, and return `{ children: [], errored: true }` on any error
     - Verify on a real Jira site that `parent = <EPIC>` returns the children and that the staleness queries flag the right issues, and record the result in LEARNING.md
     - _Requirements: 3.6, 3.7, 3.8_
-  - [ ]* 6.21 Write property test for the snapshot mapping
+  - [x]* 6.21 Write property test for the snapshot mapping
     - **Property 34: The snapshot maps query results exactly**
     - **Validates: Requirements 3.6, 3.7**
   - [x]* 6.22 Write property test for graceful degradation
@@ -164,15 +164,15 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [x]* 6.23 Write property test for findings
     - **Property 36: Findings name only contributing children**
     - **Validates: Requirements 5.12**
-  - [ ] 6.24 Implement the Page Edit Reader
+  - [x] 6.24 Implement the Page Edit Reader
     - First run a short check on the demo site: from a Jira-side function, read a linked page's remote link and its version history through the Confluence REST API as the user, and record what worked in LEARNING.md
     - Implement `readLinkedPageEdits` (remote links of the epic and up to 10 children, then page versions, at most 10 pages) and the pure `pageVersionsToEvents`, returning `{ events: [], errored: true }` on any error
-    - Recognize pages by the URL pattern `/wiki/spaces/{space}/pages/{id}` on the site's own host, because Jira's "Add a link" dialog stores a Confluence page as a plain web link, and ignore whiteboards and external URLs
+    - Recognize pages on the site's own host by both URL shapes seen on a real site (`/wiki/spaces/{space}/pages/{id}` and `/wiki/pages/viewpage.action?pageId={id}`), with the global id of a Confluence link as a fallback, and ignore whiteboards and external URLs
     - Skip a page that answers "forbidden" or "not found" and keep reading the others, and treat any other error as a failure that keeps the events read so far
-    - Replace the manifest scope `read:confluence-content.summary` with the page-read scope the reader needs, and confirm its name with `forge lint`
+    - Add the `read:page:confluence` scope to the manifest
     - If the cross-product call does not work, stop and report it, because the fallback is that page edits come only from seeded data
     - _Requirements: 3.9, 3.10, 3.11, 3.12, 6.3_
-  - [ ]* 6.25 Write property test for the page version mapping
+  - [x]* 6.25 Write property test for the page version mapping
     - **Property 37: Page versions map to the user's recent edits only**
     - **Validates: Requirements 3.9**
 
@@ -180,36 +180,36 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Implement the Issue Panel and one-click apply
-  - [ ] 8.1 Implement `renderHypothesis` and `renderPanelState`
+  - [x] 8.1 Implement `renderHypothesis` and `renderPanelState`
     - Produce view models for the consent prompt, loading, confident, low-confidence, insufficient and error states
     - Omit suggested actions below the 0.6 threshold, include the graph-context and Jira-snapshot notice flags, list findings next to the evidence, and mark seeded evidence as demo data
     - Render a stored Rovo assessment through the same `renderHypothesis` function as a separate view labeled with its source and creation time
     - Take the intent label from the hypothesis, with no separate list of labels in the panel
-    - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 7.9, 11.4, 17.3_
-  - [ ] 8.2 Build the Issue Panel UI and resolvers
+    - _Requirements: 7.1, 7.3, 7.4, 7.7, 7.8, 7.9, 7.10, 11.4, 17.3_
+  - [x] 8.2 Build the Issue Panel UI and resolvers
     - Render the consent prompt, loading indicator, "Why I think this" section, error category with retry, refresh, the graph-context and Jira-snapshot notices, the replay control, and the separate Rovo assessment section
     - Wire opt-in, opt-out, inference, refresh, apply and replay to resolvers
     - _Requirements: 1.2, 1.3, 1.4, 7.2, 7.5, 7.6, 11.6_
-  - [ ] 8.3 Implement the apply flow
+  - [x] 8.3 Implement the apply flow
     - Build a confirmation that lists the exact Jira changes, execute create child issues, add issue link and add comment as the invoking user, and store an `Applied_Action` with the issue keys
     - Return the earlier result without a second Jira call when an `Applied_Action` already exists, and keep the action retryable when Jira rejects a change
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
-  - [ ]* 8.4 Write property test for confident rendering
+  - [x]* 8.4 Write property test for confident rendering
     - **Property 17: Confident hypothesis rendering is complete**
     - **Validates: Requirements 7.1**
-  - [ ]* 8.5 Write property test for evidence rendering
+  - [x]* 8.5 Write property test for evidence rendering
     - **Property 18: Evidence rendering includes all required fields**
     - **Validates: Requirements 7.3, 11.4**
-  - [ ]* 8.6 Write property test for low-confidence rendering
+  - [x]* 8.6 Write property test for low-confidence rendering
     - **Property 19: Low-confidence hypotheses hide suggested actions**
     - **Validates: Requirements 7.4**
-  - [ ]* 8.7 Write property test for the apply confirmation
+  - [x]* 8.7 Write property test for the apply confirmation
     - **Property 21: Apply confirmation reflects the exact action**
     - **Validates: Requirements 8.1**
-  - [ ]* 8.8 Write property test for child issue creation
+  - [x]* 8.8 Write property test for child issue creation
     - **Property 22: Creating child issues produces one issue per summary under the epic**
     - **Validates: Requirements 8.3**
-  - [ ]* 8.9 Write property test for apply idempotency
+  - [x]* 8.9 Write property test for apply idempotency
     - **Property 23: Re-applying an already-applied action is a no-op**
     - **Validates: Requirements 8.6**
   - [ ]* 8.10 Write unit tests for panel flows and apply wiring
@@ -219,29 +219,29 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Cover what UI Kit and the issue panel module are, what `asUser()` does for the Jira REST call, the JQL history operators and why `statusCategoryChangedDate` cannot see a status change inside one category, and the official docs links
     - _Requirements: 16.2, 16.3, 16.5_
 
-- [ ] 9. Implement the seeded demo and Replay Command
-  - [ ] 9.1 Create the Seed_Dataset
+- [x] 9. Implement the seeded demo and Replay Command
+  - [x] 9.1 Create the Seed_Dataset
     - Write at least 12 deterministic events (for example 3 linked page edits, 5 child comments and 4 issue updates) that depict a user preparing to split one epic
     - _Requirements: 11.1_
-  - [ ] 9.2 Implement `replaySeedDataset`
+  - [x] 9.2 Implement `replaySeedDataset`
     - Shift timestamps so the newest event equals the current time, preserving gaps
     - Tag events `seeded`, delete earlier seeded events first so repeats leave one copy, and write nothing and report opt-in required for a user without opt-in
     - _Requirements: 11.2, 11.3, 11.4, 11.6_
-  - [ ]* 9.3 Implement the timed replay option (stretch)
+  - [x]* 9.3 Implement the timed replay option (stretch)
     - Write the events one at a time with a delay between them, so a demo video can show the hypothesis updating live
     - _Requirements: 11.5_
-  - [ ]* 9.4 Write property test for timestamp shifting
+  - [x]* 9.4 Write property test for timestamp shifting
     - **Property 27: Replay timestamp shift preserves relative spacing**
     - **Validates: Requirements 11.2**
-  - [ ]* 9.5 Write property test for replay idempotence
+  - [x]* 9.5 Write property test for replay idempotence
     - **Property 28: Replay is idempotent**
     - **Validates: Requirements 11.3**
-  - [ ]* 9.6 Write unit tests for the seed data and replay
+  - [x]* 9.6 Write unit tests for the seed data and replay
     - Assert at least 12 events, that `classify` returns epic split with confidence of at least 0.6 on the dataset, timed sequencing with short delays, and the blocked replay without opt-in
     - _Requirements: 11.1, 11.5, 11.6_
 
 - [ ] 10. Implement the Rovo agent and MCP tool
-  - [ ] 10.1 Implement the Rovo agent and the context action
+  - [x] 10.1 Implement the Rovo agent and the context action
     - Define the `rovo:agent` module with a prompt that accepts the question and equivalent phrasings with an optional epic key, and sends apply requests to the Issue Panel
     - Implement `getIntentContext`: for the named epic, or the most recently active epic when none is named, return the features, the Event_Window events, up to 10 related titles, the rule-based hypothesis and the registry's known intents
     - Run an inference when no rule-based hypothesis is stored, return an opt-in-required result when consent is missing, and perform no Jira change
@@ -251,10 +251,10 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 10.2 Implement the MCP tool (stretch)
     - Accept an epic key and return the same `IntentHypothesis` JSON the panel uses, or an opt-in-required error
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ]* 10.3 Write property test for the Rovo actions never mutating Jira
+  - [x]* 10.3 Write property test for the Rovo actions never mutating Jira
     - **Property 24: Rovo actions never mutate Jira**
     - **Validates: Requirements 9.5, 18.5**
-  - [ ]* 10.4 Write property test for epic selection and context bounds
+  - [x]* 10.4 Write property test for epic selection and context bounds
     - **Property 25: The context action selects the right epic and bounds its payload**
     - **Validates: Requirements 9.2**
   - [ ]* 10.5 Write property test for MCP and panel equivalence
@@ -268,19 +268,19 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Explain the trust boundary: why excerpts are untrusted input to the model, and what the validator and the confirmation step do and do not protect against
     - Check the current docs and mark each section Preview where applicable
     - _Requirements: 16.2, 16.3, 16.4, 16.5_
-  - [ ] 10.8 Implement the record action and assessment validation
+  - [x] 10.8 Implement the record action and assessment validation
     - Implement the pure `validateAssessment` with the checks in Requirement 18.2 and one failure message per violated check
     - Implement `recordIntentAssessment`: require opt-in and at least 3 window events, validate, then store the assessment with source `rovo_agent` under its own key without touching the rule-based hypothesis
     - Register the action with the agent using the `CREATE` action verb, with a description that tells the model to cite only event references from the context output, and perform no Jira change
     - Read the user account ID from the invocation context and never from the action inputs, and confirm that the user can read the epic before using the epic key
     - _Requirements: 1.5, 9.7, 18.1, 18.2, 18.3, 18.4, 18.5, 18.7, 18.8_
-  - [ ]* 10.9 Write property test for assessment validation
+  - [x]* 10.9 Write property test for assessment validation
     - **Property 32: Assessment validation accepts only well-formed input**
     - **Validates: Requirements 18.2, 18.4**
-  - [ ]* 10.10 Write property test for recording assessments
+  - [x]* 10.10 Write property test for recording assessments
     - **Property 33: Recording an assessment stores exactly the valid ones, and only for opted-in users**
     - **Validates: Requirements 1.5, 18.3, 18.4, 18.7**
-  - [ ]* 10.11 Write unit tests for the record action wiring
+  - [x]* 10.11 Write unit tests for the record action wiring
     - Cover the separate storage key, panel display of a stored assessment, and confirmation before applying an assessment's action
     - _Requirements: 7.8, 18.3, 18.6_
 

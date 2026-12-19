@@ -17,7 +17,7 @@ The project is built by one person in a few days, and the owner also wants to le
 - **Feature_Extractor**: The Intent_Flow component that converts an Event_Window into Window_Features.
 - **Window_Features**: A structured summary of an Event_Window and its Jira_Snapshot: counts per action type, time gaps between events, count of status transitions delayed beyond 3 days, count of comments on child issues, count of edits to linked Confluence pages, the Idle_Time, the count of child issues In Progress for more than 7 days, and the count of child issues in a review status for more than 5 days.
 - **Idle_Time**: The time from the newest Activity_Event in the Event_Window to the moment of the inference.
-- **Jira_Snapshot**: The current state of up to 50 child issues of one epic, read through the Jira REST API at inference time. A child issue is In Progress when its status category is In Progress, and is in a review status when its status name contains "review", ignoring case. For each child issue the Jira_Snapshot records whether it has been In Progress for more than 7 days or in a review status for more than 5 days since its last status change.
+- **Jira_Snapshot**: The current state of up to 50 child issues of one epic, read through the Jira REST API at inference time. A child issue is in a review status when its status name contains "review", ignoring case, and is In Progress when its status category is In Progress and it is not in a review status. For each child issue the Jira_Snapshot records whether it has been In Progress for more than 7 days or in a review status for more than 5 days since its last status change.
 - **Snapshot_Reader**: The Intent_Flow component that reads the Jira_Snapshot.
 - **Intent_Definition**: One entry of the Intent_Registry. It has an identifier, a display label, a scoring formula that maps Window_Features to a score between 0.0 and 1.0, a rule that selects Evidence_Items, and a rule that builds Suggested_Actions.
 - **Intent_Registry**: The ordered list of Intent_Definitions known to Intent_Flow. The initial registry contains the epic-split Intent_Definition followed by the unacknowledged-blocker Intent_Definition.
@@ -31,7 +31,7 @@ The project is built by one person in a few days, and the owner also wants to le
 - **Finding**: A one-sentence statement about the current state of one child issue, taken from the Jira_Snapshot and naming the issue key, that supports the intent.
 - **Suggested_Action**: A proposed Jira change that the user can apply with one click. Supported types are: create child issues, add an issue link, and add a comment.
 - **Applied_Action**: A Suggested_Action that the user confirmed and that Intent_Flow executed.
-- **Issue_Panel**: The Forge Jira issue panel module that displays the Intent_Hypothesis for the current issue.
+- **Issue_Panel**: The Forge Jira issue panel and issue context modules that display the Intent_Hypothesis for the current issue. They show the same content. The issue context module appears as a collapsible group on the right side of the issue and is visible by default, while an issue panel is hidden until a user opens it from the issue's Apps menu.
 - **Rovo_Agent**: The Rovo agent module of Intent_Flow that answers questions about what the user is probably trying to do.
 - **MCP_Tool**: The Rovo action exposed through the Atlassian MCP integration that returns an Intent_Hypothesis.
 - **Teamwork_Graph_Client**: The Intent_Flow component that reads related artifacts of an issue from the Teamwork Graph API.
@@ -136,12 +136,13 @@ The project is built by one person in a few days, and the owner also wants to le
 1. WHEN a user with opt-in status opens an epic that has a stored Intent_Hypothesis with confidence at or above the Confidence_Threshold, THE Issue_Panel SHALL display the intent label, the confidence as a percentage, and the Suggested_Actions.
 2. WHEN a user with opt-in status opens an epic without a stored Intent_Hypothesis, THE Issue_Panel SHALL request an inference and display a loading indicator until the result arrives.
 3. THE Issue_Panel SHALL display a "Why I think this" section listing each Evidence_Item with its action type, artifact key, timestamp and explanation, and each Finding with its issue key and text.
-4. WHEN the Intent_Hypothesis has a confidence below the Confidence_Threshold, THE Issue_Panel SHALL display a message that no confident intent was detected and SHALL hide the Suggested_Actions.
+4. WHEN the Intent_Hypothesis has a confidence below the Confidence_Threshold, THE Issue_Panel SHALL display a message that no confident intent was detected, SHALL show the closest intent label with its confidence, and SHALL hide the Suggested_Actions.
 5. IF an inference returns an error result, THEN THE Issue_Panel SHALL display the failure category and a retry control.
 6. WHEN a user selects the refresh control, THE Issue_Panel SHALL request a new inference and replace the displayed Intent_Hypothesis with the result.
 7. WHEN the Intent_Hypothesis was flagged as lacking graph context, THE Issue_Panel SHALL display a notice that related Confluence and Jira context was unavailable.
 8. WHEN a Rovo_Assessment is stored for the epic, THE Issue_Panel SHALL display it in a section that is separate from the rule-based Intent_Hypothesis and labeled with its source and creation time, using the same display of intent label, confidence, evidence and Suggested_Actions, including the Confidence_Threshold behavior.
 9. WHEN the Intent_Hypothesis was flagged as lacking the Jira snapshot, THE Issue_Panel SHALL display a notice that the current statuses of the child issues were unavailable.
+10. WHEN the Jira_Snapshot was read successfully, THE Issue_Panel SHALL display how many child issues it found.
 
 ### Requirement 8: One-Click Apply Action
 
@@ -265,7 +266,7 @@ The project is built by one person in a few days, and the owner also wants to le
 #### Acceptance Criteria
 
 1. THE Rovo_Agent SHALL provide the Record_Action, which accepts an epic key, an intent label, a confidence, a list of evidence references with one-sentence explanations, and a list of Suggested_Actions.
-2. WHEN the Record_Action is invoked for a user with opt-in status, THE Intent_Flow SHALL validate that the intent label has between 1 and 80 characters, that the confidence lies between 0.0 and 1.0, that there are at most 5 evidence references and each references an Activity_Event in the current Event_Window of the epic, that each explanation has between 1 and 200 characters, and that each Suggested_Action has a supported type with non-empty values.
+2. WHEN the Record_Action is invoked for a user with opt-in status, THE Intent_Flow SHALL validate that the intent label has between 1 and 80 characters, that the confidence lies between 0.0 and 1.0, that there are at most 5 evidence references and each references an Activity_Event in the current Event_Window of the epic, that each explanation has between 1 and 200 characters, and that each Suggested_Action has a supported type with non-empty values, where an add-comment action targets the epic or one of its child issues and a link action targets a valid issue key.
 3. WHEN the validation succeeds, THE Intent_Flow SHALL store the Rovo_Assessment as an Intent_Hypothesis with source Rovo agent and a creation timestamp, separate from the rule-based Intent_Hypothesis of the same epic.
 4. IF the validation fails, THEN THE Intent_Flow SHALL store nothing and SHALL return to the Rovo_Agent a message that names each failed check.
 5. THE Record_Action SHALL perform no Jira change.

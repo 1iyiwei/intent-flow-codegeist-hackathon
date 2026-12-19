@@ -1,6 +1,22 @@
-// Placeholder Rovo action. Task 10.1 replaces it with the real context action.
-// Rovo actions receive the model-extracted inputs in `payload` and the invoking user in `context`.
-// Inputs are not trustworthy, so the real implementation must read the user from `context`.
-export async function handler(payload: { epicKey?: string }): Promise<{ status: string; epicKey: string | null }> {
-  return { status: 'not_implemented', epicKey: payload.epicKey ?? null };
+import { createReadRuntime } from '../readRuntime';
+import { getIntentContext } from '../rovoActions';
+import type { IntentContext } from '../rovoActions';
+import { accountIdFrom, logRovoCall } from './context';
+
+// The Rovo action the agent calls to read what Intent Flow knows about an epic.
+// The model chooses the inputs, so they are not trusted: the user comes from the platform's
+// context argument, and the epic is checked against Jira as that user.
+export async function handler(
+  payload: { epicKey?: string; context?: { jira?: { issueKey?: string; url?: string } } },
+  context: unknown = {},
+): Promise<IntentContext | { kind: 'error'; message: string }> {
+  const accountId = accountIdFrom(context);
+  if (!accountId) {
+    logRovoCall('get-intent-context', payload, context, null, 'no_user');
+    return { kind: 'error', message: 'No signed-in user.' };
+  }
+  const runtime = createReadRuntime(payload?.context?.jira?.url);
+  const result = await getIntentContext(runtime, accountId, payload?.epicKey, payload?.context?.jira?.issueKey);
+  logRovoCall('get-intent-context', payload, context, accountId, result.kind);
+  return result;
 }
