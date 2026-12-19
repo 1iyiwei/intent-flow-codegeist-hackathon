@@ -33,6 +33,8 @@ export interface HypothesisView {
   jiraSnapshotMissing?: boolean;
   /** How many child issues the snapshot found, so a reader can see what the result was based on. */
   childrenRead?: number;
+  /** The agent's own explanation. Only on a Rovo agent assessment. */
+  reasoning?: string;
 }
 
 export interface PanelViewModel {
@@ -78,9 +80,17 @@ export function renderHypothesis(h: IntentHypothesis): HypothesisView {
     ...(confident ? { suggestedActions: h.suggestedActions } : {}),
     evidenceRows: h.evidence.map((item) => evidenceRow(item.eventRef, item.explanation, item.seeded === true)),
     findingRows: h.findings.map((f) => ({ issueKey: f.issueKey, text: f.text })),
-    ...(h.lacksGraphContext ? { graphContextMissing: true } : {}),
-    ...(h.lacksJiraSnapshot ? { jiraSnapshotMissing: true } : {}),
-    ...(typeof h.childrenRead === 'number' ? { childrenRead: h.childrenRead } : {}),
+    // The notes about missing context and the child count describe what the rules worked from.
+    // An agent assessment shows its own reasoning instead, so the two sections do not repeat each other.
+    ...(h.source === 'rules'
+      ? {
+          ...(h.lacksGraphContext ? { graphContextMissing: true } : {}),
+          ...(h.lacksJiraSnapshot ? { jiraSnapshotMissing: true } : {}),
+          ...(typeof h.childrenRead === 'number' ? { childrenRead: h.childrenRead } : {}),
+        }
+      : h.reasoning
+        ? { reasoning: h.reasoning }
+        : {}),
   };
 }
 

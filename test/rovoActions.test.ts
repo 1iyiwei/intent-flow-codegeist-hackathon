@@ -47,6 +47,7 @@ const validPayload = (events: ActivityEvent[], overrides: Record<string, unknown
   epicKey: 'E-1',
   intentLabel: 'Handing the migration to another team',
   confidence: 0.7,
+  reasoning: 'The comments talk about who owns the migration, which the counts cannot see.',
   evidenceJson: JSON.stringify([{ eventRef: refsOf(events)[0], explanation: 'You commented on the migration issue.' }]),
   actionsJson: JSON.stringify([{ type: 'add_comment', issueKey: 'E-1', body: 'Who owns the migration now?' }]),
   ...overrides,
@@ -192,7 +193,7 @@ describe('getIntentContext', () => {
 describe('parseAssessmentInput', () => {
   it('reads the evidence and the actions from JSON text, and a confidence given as text', () => {
     const parsed = parseAssessmentInput({ epicKey: 'E-1', intentLabel: 'x', confidence: '0.8', evidenceJson: '[{"eventRef":"a","explanation":"b"}]', actionsJson: '' });
-    expect(parsed).toEqual({ ok: true, input: { epicKey: 'E-1', intentLabel: 'x', confidence: 0.8, evidence: [{ eventRef: 'a', explanation: 'b' }], suggestedActions: [] } });
+    expect(parsed).toEqual({ ok: true, input: { epicKey: 'E-1', intentLabel: 'x', confidence: 0.8, reasoning: '', evidence: [{ eventRef: 'a', explanation: 'b' }], suggestedActions: [] } });
   });
 
   it('names each field it cannot read', () => {
@@ -206,6 +207,7 @@ describe('validateAssessment', () => {
   const refs = window.map(eventRef);
   const good: AssessmentInput = {
     epicKey: 'E-1', intentLabel: 'Handing off work', confidence: 0.5,
+    reasoning: 'Two comments ask who owns the work.',
     evidence: [{ eventRef: refs[0], explanation: 'You commented.' }],
     suggestedActions: [{ type: 'add_comment', issueKey: 'S-1', body: 'Who owns this?' }],
   };
@@ -220,6 +222,8 @@ describe('validateAssessment', () => {
     ['a long label', { intentLabel: 'x'.repeat(81) }, /intentLabel/],
     ['a confidence above 1', { confidence: 1.2 }, /confidence/],
     ['a confidence that is not a number', { confidence: Number.NaN }, /confidence/],
+    ['no reasoning', { reasoning: '  ' }, /reasoning/],
+    ['a long reasoning', { reasoning: 'r'.repeat(301) }, /reasoning/],
     ['more than 5 evidence items', { evidence: Array.from({ length: 6 }, () => ({ eventRef: refs[0], explanation: 'x' })) }, /more than 5/],
     ['an invented event reference', { evidence: [{ eventRef: 'ghost|issue_updated|2026-01-01T00:00:00.000Z', explanation: 'x' }] }, /eventRef/],
     ['an empty explanation', { evidence: [{ eventRef: refs[0], explanation: '' }] }, /explanation/],
@@ -252,15 +256,18 @@ describe('validateAssessment', () => {
     fc.record({ type: fc.constant('add_issue_link' as const), targetKey: fc.constantFrom('X-1', 'bad key'), linkType: fc.string({ maxLength: 10 }) }),
   );
 
-  test.prop([labelArb, confidenceArb, fc.array(evidenceItemArb, { maxLength: 7 }), fc.array(actionArb, { maxLength: 4 })], runs)(
+  const reasoningArb = fc.oneof(fc.string({ minLength: 1, maxLength: 60 }), fc.constant(''), fc.constant(' '), fc.constant('q'.repeat(301)));
+
+  test.prop([labelArb, confidenceArb, reasoningArb, fc.array(evidenceItemArb, { maxLength: 7 }), fc.array(actionArb, { maxLength: 4 })], runs)(
     'Property 32: accepted exactly when every check holds, and a rejection names at least one failure',
-    (intentLabel, confidence, evidence, suggestedActions) => {
-      const result = check({ intentLabel, confidence, evidence, suggestedActions });
+    (intentLabel, confidence, reasoning, evidence, suggestedActions) => {
+      const result = check({ intentLabel, confidence, reasoning, evidence, suggestedActions });
 
       const len = (s: string) => s.trim().length;
       const expected =
         len(intentLabel) >= 1 && len(intentLabel) <= 80 &&
         confidence >= 0 && confidence <= 1 &&
+        len(reasoning) >= 1 && len(reasoning) <= 300 &&
         evidence.length <= 5 &&
         evidence.every((e) => refs.includes(e.eventRef) && len(e.explanation) >= 1 && len(e.explanation) <= 200) &&
         suggestedActions.every((a) => {
@@ -285,7 +292,10 @@ describe('recordIntentAssessment', () => {
     expect(result).toEqual({ kind: 'recorded', hypothesisId: expect.any(String) });
 
     const stored = await store.get<IntentHypothesis>(assessmentKey(USER, 'E-1'));
-    expect(stored).toMatchObject({ source: 'rovo_agent', intentId: null, intentLabel: 'Handing the migration to another team', confidence: 0.7, findings: [], childrenRead: 1 });
+    expect(stored).toMatchObject({
+      source: 'rovo_agent', intentId: null, intentLabel: 'Handing the migration to another team', confidence: 0.7, findings: [], childrenRead: 1,
+      reasoning: 'The comments talk about who owns the migration, which the counts cannot see.',
+    });
     expect(stored!.evidence[0].seeded).toBe(true);
     expect(await store.get(hypothesisKey(USER, 'E-1'))).toEqual(rules);
   });
@@ -360,5 +370,11 @@ describe('the agent prompt, after the first live run', () => {
     expect(prompt).toMatch(/confident only at 0\.6 or more/);
     expect(prompt).toMatch(/Never show eventRef values to the user/);
     expect(prompt).toMatch(/appears in the Intent Flow panel/);
+  });
+
+  it('asks the model for its own confidence and reasoning, based on what the events say', () => {
+    expect(prompt).toMatch(/do not copy the rule-based number/);
+    expect(prompt).toMatch(/read what the events say/);
+    expect(prompt).toMatch(/Put in reasoning/);
   });
 });

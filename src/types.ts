@@ -79,6 +79,7 @@ export interface IntentHypothesis {
   lacksGraphContext: boolean;
   lacksJiraSnapshot: boolean;
   childrenRead?: number | null; // how many child issues the Jira snapshot found, null when it failed
+  reasoning?: string; // for a Rovo agent assessment: the agent's own explanation, at most 300 characters
   createdAt: string;
 }
 

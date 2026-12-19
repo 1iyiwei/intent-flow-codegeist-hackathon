@@ -215,7 +215,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 8.10 Write unit tests for panel flows and apply wiring
     - Cover loading, error category and retry, refresh, the graph-context notice, one stored `Applied_Action` per action type, and Jira REST execution against a mocked client
     - _Requirements: 7.2, 7.5, 7.6, 7.7, 8.2, 8.4, 8.5_
-  - [ ] 8.11 Write the UI Kit, issue panel and Jira REST sections of LEARNING.md
+  - [x] 8.11 Write the UI Kit, issue panel and Jira REST sections of LEARNING.md
     - Cover what UI Kit and the issue panel module are, what `asUser()` does for the Jira REST call, the JQL history operators and why `statusCategoryChangedDate` cannot see a status change inside one category, and the official docs links
     - _Requirements: 16.2, 16.3, 16.5_
 
@@ -263,7 +263,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 10.6 Write unit tests for phrasing, grounding and MCP shape
     - Cover the phrasing table, the no-stored-hypothesis path, the grounding prompt constants for both actions including the apply redirect and the untrusted-excerpt instruction, the registry contents (the two initial definitions and no others when no candidate is enabled), and the MCP output shape
     - _Requirements: 9.1, 9.3, 9.5, 9.6, 10.1, 17.4, 18.8_
-  - [ ] 10.7 Write the Rovo and MCP sections of LEARNING.md
+  - [x] 10.7 Write the Rovo and MCP sections of LEARNING.md
     - Cover what Rovo agents, actions and the MCP integration are, how this app uses them, and the official docs links
     - Explain the trust boundary: why excerpts are untrusted input to the model, and what the validator and the confirmation step do and do not protect against
     - Check the current docs and mark each section Preview where applicable
@@ -292,7 +292,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Deploy to a Forge environment, install on a cloud site, produce the installation link, and rehearse the demo flow end to end
     - Ask the deployed Rovo agent about the seeded epic, confirm that it calls the context action, and that a recorded assessment appears in the panel; this check is manual because the agent's reasoning is not covered by automated tests
     - _Requirements: 14.1_
-  - [ ] 12.2 Complete the README and bonus-track mapping
+  - [x] 12.2 Complete the README and bonus-track mapping
     - Describe the loop, architecture, setup and Replay_Command usage, and map features to the Rovo agent, Teamwork Graph and MCP bonus tracks
     - _Requirements: 14.2, 14.5_
   - [ ] 12.3 Assemble the Submission_Package

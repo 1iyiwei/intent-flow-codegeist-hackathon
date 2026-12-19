@@ -140,7 +140,7 @@ The project is built by one person in a few days, and the owner also wants to le
 5. IF an inference returns an error result, THEN THE Issue_Panel SHALL display the failure category and a retry control.
 6. WHEN a user selects the refresh control, THE Issue_Panel SHALL request a new inference and replace the displayed Intent_Hypothesis with the result.
 7. WHEN the Intent_Hypothesis was flagged as lacking graph context, THE Issue_Panel SHALL display a notice that related Confluence and Jira context was unavailable.
-8. WHEN a Rovo_Assessment is stored for the epic, THE Issue_Panel SHALL display it in a section that is separate from the rule-based Intent_Hypothesis and labeled with its source and creation time, using the same display of intent label, confidence, evidence and Suggested_Actions, including the Confidence_Threshold behavior.
+8. WHEN a Rovo_Assessment is stored for the epic, THE Issue_Panel SHALL display it in a section that is separate from the rule-based Intent_Hypothesis and labeled with its source and creation time, using the same display of intent label, confidence, evidence and Suggested_Actions, including the Confidence_Threshold behavior, and SHALL show the agent's reasoning in that section.
 9. WHEN the Intent_Hypothesis was flagged as lacking the Jira snapshot, THE Issue_Panel SHALL display a notice that the current statuses of the child issues were unavailable.
 10. WHEN the Jira_Snapshot was read successfully, THE Issue_Panel SHALL display how many child issues it found.
 
@@ -265,14 +265,15 @@ The project is built by one person in a few days, and the owner also wants to le
 
 #### Acceptance Criteria
 
-1. THE Rovo_Agent SHALL provide the Record_Action, which accepts an epic key, an intent label, a confidence, a list of evidence references with one-sentence explanations, and a list of Suggested_Actions.
-2. WHEN the Record_Action is invoked for a user with opt-in status, THE Intent_Flow SHALL validate that the intent label has between 1 and 80 characters, that the confidence lies between 0.0 and 1.0, that there are at most 5 evidence references and each references an Activity_Event in the current Event_Window of the epic, that each explanation has between 1 and 200 characters, and that each Suggested_Action has a supported type with non-empty values, where an add-comment action targets the epic or one of its child issues and a link action targets a valid issue key.
+1. THE Rovo_Agent SHALL provide the Record_Action, which accepts an epic key, an intent label, a confidence, a reasoning, a list of evidence references with one-sentence explanations, and a list of Suggested_Actions.
+2. WHEN the Record_Action is invoked for a user with opt-in status, THE Intent_Flow SHALL validate that the intent label has between 1 and 80 characters, that the confidence lies between 0.0 and 1.0, that the reasoning has between 1 and 300 characters, that there are at most 5 evidence references and each references an Activity_Event in the current Event_Window of the epic, that each explanation has between 1 and 200 characters, and that each Suggested_Action has a supported type with non-empty values, where an add-comment action targets the epic or one of its child issues and a link action targets a valid issue key.
 3. WHEN the validation succeeds, THE Intent_Flow SHALL store the Rovo_Assessment as an Intent_Hypothesis with source Rovo agent and a creation timestamp, separate from the rule-based Intent_Hypothesis of the same epic.
 4. IF the validation fails, THEN THE Intent_Flow SHALL store nothing and SHALL return to the Rovo_Agent a message that names each failed check.
 5. THE Record_Action SHALL perform no Jira change.
 6. THE Issue_Panel SHALL require the user's confirmation before executing any Suggested_Action of a Rovo_Assessment, as for every other Suggested_Action.
 7. WHEN the Record_Action is invoked for an epic whose Window_Features are insufficient, THE Intent_Flow SHALL store nothing and SHALL return that more activity is needed.
 8. THE Rovo_Agent SHALL instruct the Rovo language model to call the Record_Action only with evidence references that appeared in the output of the Context_Action.
+9. THE Rovo_Agent SHALL instruct the Rovo language model to form its own confidence from what the events say, including comment excerpts and page titles, and not to copy the rule-based confidence.
 
 ### Requirement 19: Candidate Intents (Optional)
 
