@@ -13,7 +13,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: Intent Flow (debug)
+      title: Intent Flow
   trigger:
     - key: activity-capture
       function: capture
