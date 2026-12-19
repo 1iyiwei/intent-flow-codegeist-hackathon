@@ -31,7 +31,7 @@ The project is built by one person in a few days, and the owner also wants to le
 - **Finding**: A one-sentence statement about the current state of one child issue, taken from the Jira_Snapshot and naming the issue key, that supports the intent.
 - **Suggested_Action**: A proposed Jira change that the user can apply with one click. Supported types are: create child issues, add an issue link, and add a comment.
 - **Applied_Action**: A Suggested_Action that the user confirmed and that Intent_Flow executed.
-- **Issue_Panel**: The Forge Jira issue panel module that displays the Intent_Hypothesis for the current issue.
+- **Issue_Panel**: The Forge Jira issue panel and issue context modules that display the Intent_Hypothesis for the current issue. They show the same content. The issue context module appears as a collapsible group on the right side of the issue and is visible by default, while an issue panel is hidden until a user opens it from the issue's Apps menu.
 - **Rovo_Agent**: The Rovo agent module of Intent_Flow that answers questions about what the user is probably trying to do.
 - **MCP_Tool**: The Rovo action exposed through the Atlassian MCP integration that returns an Intent_Hypothesis.
 - **Teamwork_Graph_Client**: The Intent_Flow component that reads related artifacts of an issue from the Teamwork Graph API.

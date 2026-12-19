@@ -32,7 +32,7 @@ graph TB
         SNAP[Jira Snapshot Reader]
         PER[Page Edit Reader]
         IE[Inference Engine<br/>Intent Registry + Scoring Rules]
-        Panel[Issue Panel<br/>Jira issue panel module]
+        Panel[Issue Panel<br/>Jira issue panel and issue context modules]
         Rovo[Rovo Agent<br/>Context + Record actions]
         MCP[MCP Tool]
         Replay[Replay Command]
