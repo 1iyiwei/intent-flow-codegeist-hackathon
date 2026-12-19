@@ -1,6 +1,7 @@
 import { applySuggestedAction, buildConfirmation, loadApplied } from './apply';
 import type { ApplyDeps, ApplyResult } from './apply';
 import { CONSENT_PROMPT_TEXT, createConsentManager } from './consent';
+import { EPIC_KEY_PATTERN } from './epicKey';
 import { requestInference } from './inference';
 import type { InferenceDeps, InferenceResult } from './inference';
 import { renderPanelState } from './panel';
@@ -14,7 +15,7 @@ import type { IntentHypothesis } from './types';
 // Everything the panel needs, in one place and with no Forge imports, so it can be tested.
 // The resolvers in resolvers/index.ts call these functions, and the UI draws what they return.
 
-export const EPIC_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
+export { EPIC_KEY_PATTERN };
 
 export interface PanelServiceDeps {
   store: KeyValueStore;

@@ -8,7 +8,7 @@ import { selectRelatedTitles } from './related';
 import type { RelatedResult } from './related';
 import { eventsKey, hypothesisKey } from './storage/keys';
 import type { KeyValueStore } from './storage/store';
-import type { ActivityEvent, IntentHypothesis, JiraSnapshot } from './types';
+import type { ActivityEvent, IntentHypothesis, JiraSnapshot, WindowFeatures } from './types';
 
 // The inference engine: one call turns a user and an epic into a hypothesis. This file has no
 // Forge imports. Everything that touches the platform is passed in through InferenceDeps.
@@ -47,11 +47,37 @@ async function attempt<T>(run: () => Promise<T>, fallback: T): Promise<T> {
 
 const NO_SNAPSHOT: JiraSnapshot = { children: [], errored: true };
 
-export async function requestInference(
+/** The inputs behind a result, for callers that need more than the answer (the Rovo context action). */
+export interface InferenceDetails {
+  window: ActivityEvent[];
+  features: WindowFeatures;
+  snapshot: JiraSnapshot;
+  relatedTitles: string[];
+  lacksGraphContext: boolean;
+  lacksJiraSnapshot: boolean;
+  childrenRead: number | null;
+}
+
+export interface InferenceRun {
+  result: InferenceResult;
+  /** Present only when a hypothesis was produced. */
+  details?: InferenceDetails;
+}
+
+export async function requestInference(deps: InferenceDeps, userAccountId: string, epicKey: string): Promise<InferenceResult> {
+  return (await runInference(deps, userAccountId, epicKey)).result;
+}
+
+/**
+ * Runs one inference. With `persist: false` the result is computed but not stored, so reading it
+ * does not replace the stored result (and with it the id that "already applied" records hang on).
+ */
+export async function runInference(
   deps: InferenceDeps,
   userAccountId: string,
   epicKey: string,
-): Promise<InferenceResult> {
+  options: { persist?: boolean } = {},
+): Promise<InferenceRun> {
   const started = deps.now().getTime();
   const finish = (outcome: InferenceOutcome) =>
     logInference(deps.logger, {
@@ -65,7 +91,7 @@ export async function requestInference(
     // Consent gate: nothing is read, computed or stored for a user who has not opted in.
     if (!(await deps.consent.isOptedIn(userAccountId))) {
       finish('opt_in_required');
-      return { kind: 'opt_in_required' };
+      return { result: { kind: 'opt_in_required' } };
     }
 
     const now = deps.now();
@@ -81,28 +107,34 @@ export async function requestInference(
     const features = extractWindowFeatures(window, epicKey, snapshot, now);
     if (features.insufficient) {
       finish('insufficient_data');
-      return { kind: 'insufficient_data' };
+      return { result: { kind: 'insufficient_data' } };
     }
 
     const related = await attempt(() => deps.readRelated(epicKey), { artifacts: [], errored: true });
-    const classification = classify(deps.registry, window, features, epicKey, selectRelatedTitles(related.artifacts), snapshot);
+    const relatedTitles = selectRelatedTitles(related.artifacts);
+    const classification = classify(deps.registry, window, features, epicKey, relatedTitles, snapshot);
+    const lacksGraphContext = related.errored || related.artifacts.length === 0 || pageEdits.errored;
+    const childrenRead = snapshot.errored ? null : snapshot.children.length;
 
     const hypothesis: IntentHypothesis = {
       ...classification,
       id: deps.newId(),
       createdAt: now.toISOString(),
       // Requirement 4.3: an error and an empty result both count as missing context.
-      lacksGraphContext: related.errored || related.artifacts.length === 0 || pageEdits.errored,
+      lacksGraphContext,
       lacksJiraSnapshot: snapshot.errored,
-      childrenRead: snapshot.errored ? null : snapshot.children.length,
+      childrenRead,
     };
-    await deps.store.set(hypothesisKey(userAccountId, epicKey), hypothesis);
+    if (options.persist !== false) await deps.store.set(hypothesisKey(userAccountId, epicKey), hypothesis);
 
     finish('hypothesis');
-    return { kind: 'hypothesis', value: hypothesis };
+    return {
+      result: { kind: 'hypothesis', value: hypothesis },
+      details: { window, features, snapshot, relatedTitles, lacksGraphContext, lacksJiraSnapshot: snapshot.errored, childrenRead },
+    };
   } catch {
     // The error itself is not logged: it may contain user text. The outcome and duration are enough.
     finish('error');
-    return { kind: 'error', category: 'classification_error' };
+    return { result: { kind: 'error', category: 'classification_error' } };
   }
 }
