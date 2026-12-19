@@ -320,6 +320,7 @@ interface IntentHypothesis {
   lacksGraphContext: boolean;
   lacksJiraSnapshot: boolean;
   childrenRead?: number | null;   // how many child issues the snapshot found, null when it failed
+  reasoning?: string;             // Rovo agent assessments only: the agent's own explanation
   createdAt: string;
 }
 
@@ -407,7 +408,7 @@ interface PanelViewModel {
 }
 ```
 
-Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The closest intent and its percentage are still included, so a reader can see how near the result was. The view also carries `childrenRead`, shown as "based on N child issues" (Requirement 7.10). The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
+Below the 0.6 `Confidence_Threshold`, the view is `'low_confidence'` and `suggestedActions` is omitted entirely (Requirement 7.4), so the UI layer cannot render actions it was never given. The closest intent and its percentage are still included, so a reader can see how near the result was. A Rovo agent assessment shows the agent's reasoning, and leaves out the missing-context notes and the child count, which describe what the rules worked from. The view also carries `childrenRead`, shown as "based on N child issues" (Requirement 7.10). The same rule applies to the assessment section. The rule-based result is the primary view. A Rovo assessment, when one exists, appears below it with a "Rovo agent" label and its creation time. The panel also hosts the opt-in, opt-out, refresh, retry and replay controls.
 
 ### Apply Action flow
 
@@ -448,6 +449,7 @@ interface AssessmentInput {
   epicKey: string;
   intentLabel: string;
   confidence: number;
+  reasoning: string;          // 1-300 chars: what the agent weighed beyond the rule counts
   evidence: { eventRef: string; explanation: string }[];
   suggestedActions: SuggestedAction[];
 }
@@ -725,7 +727,7 @@ For any synthetic `IntentDefinition` appended to the registry whose score exceed
 
 ### Property 32: Assessment validation accepts only well-formed input
 
-For any `AssessmentInput` and event window, `validateAssessment` returns `ok: true` if and only if the label has 1 to 80 characters, the confidence lies in `[0.0, 1.0]`, there are at most 5 evidence references that each resolve to an event in the window, each explanation has 1 to 200 characters, and each suggested action has a supported type with non-empty values. When it returns `ok: false`, the failures name every violated check.
+For any `AssessmentInput` and event window, `validateAssessment` returns `ok: true` if and only if the label has 1 to 80 characters, the confidence lies in `[0.0, 1.0]`, the reasoning has 1 to 300 characters, there are at most 5 evidence references that each resolve to an event in the window, each explanation has 1 to 200 characters, and each suggested action has a supported type with non-empty values. When it returns `ok: false`, the failures name every violated check.
 
 **Validates: Requirements 18.2, 18.4**
 
