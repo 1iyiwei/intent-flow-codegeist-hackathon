@@ -22,7 +22,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - _Requirements: 6.1, 6.2, 12.1, 12.2_
 
 - [ ] 2. Implement shared types, storage and the Consent Manager
-  - [ ] 2.1 Define shared types and the storage adapter
+  - [x] 2.1 Define shared types and the storage adapter
     - Define `ActivityEvent` (with `epicKey`), `WindowFeatures`, `IntentHypothesis` (with `id`, `intentId`, a free-text `intentLabel`, a `source`, `findings` and `lacksJiraSnapshot`), `Finding`, `JiraSnapshot` and `ChildIssueSnapshot`, `EvidenceItem`, `SuggestedAction`, `ConsentRecord` and `AppliedAction` as plain JSON-serializable types with ISO 8601 string timestamps
     - Implement a storage interface with a Forge storage adapter and an in-memory fake for tests
     - _Requirements: 3.5, 5.9_
@@ -42,7 +42,8 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 
 - [ ] 3. Implement Event Capture
   - [ ] 3.1 Implement trigger handlers and event storage
-    - Register triggers for issue updated, issue commented and Confluence page updated, and derive transitions from the `status` item in the updated event's changelog
+    - Register triggers for issue updated and issue commented only, and derive transitions from the `status` item in the updated event's changelog
+    - Remove the Confluence page trigger from the manifest, because it runs in the Confluence installation and cannot reach the Jira-side store
     - Resolve `epicKey` from the trigger payload, and use `null` when it cannot be resolved
     - Drop events for users without opt-in, truncate excerpts to 280 characters, deduplicate on user, action type, artifact key and timestamp, and prune to the newest 200 events
     - Log storage failures with the event identifier and return normally
@@ -101,7 +102,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Implement `classify` over the registry and the snapshot, setting `source` to rules
     - _Requirements: 4.2, 4.3, 5.3, 5.4, 5.5, 5.6, 5.12, 17.1_
   - [ ] 6.4 Implement `requestInference`
-    - Check consent first, read the Jira snapshot before deciding whether the features are insufficient, return `insufficient_data` when they are, set `lacksGraphContext` and `lacksJiraSnapshot`, store each hypothesis with its id and creation time, and catch unexpected errors as `classification_error`
+    - Check consent first, read the Jira snapshot and the linked page edits before deciding whether the features are insufficient, return `insufficient_data` when they are, set `lacksGraphContext` and `lacksJiraSnapshot`, store each hypothesis with its id and creation time, and catch unexpected errors as `classification_error`
     - _Requirements: 1.5, 3.4, 3.8, 4.3, 5.1, 5.7, 5.8, 5.11_
   - [ ] 6.5 Implement redacted logging
     - Log a hashed user identifier, epic key, outcome and duration, and never log activity excerpts
@@ -163,6 +164,17 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   - [ ]* 6.23 Write property test for findings
     - **Property 36: Findings name only contributing children**
     - **Validates: Requirements 5.12**
+  - [ ] 6.24 Implement the Page Edit Reader
+    - First run a short check on the demo site: from a Jira-side function, read a linked page's remote link and its version history through the Confluence REST API as the user, and record what worked in LEARNING.md
+    - Implement `readLinkedPageEdits` (remote links of the epic and up to 10 children, then page versions, at most 10 pages) and the pure `pageVersionsToEvents`, returning `{ events: [], errored: true }` on any error
+    - Recognize pages by the URL pattern `/wiki/spaces/{space}/pages/{id}` on the site's own host, because Jira's "Add a link" dialog stores a Confluence page as a plain web link, and ignore whiteboards and external URLs
+    - Skip a page that answers "forbidden" or "not found" and keep reading the others, and treat any other error as a failure that keeps the events read so far
+    - Replace the manifest scope `read:confluence-content.summary` with the page-read scope the reader needs, and confirm its name with `forge lint`
+    - If the cross-product call does not work, stop and report it, because the fallback is that page edits come only from seeded data
+    - _Requirements: 3.9, 3.10, 3.11, 3.12, 6.3_
+  - [ ]* 6.25 Write property test for the page version mapping
+    - **Property 37: Page versions map to the user's recent edits only**
+    - **Validates: Requirements 3.9**
 
 - [ ] 7. Checkpoint: inference path
   - Ensure all tests pass, ask the user if questions arise.
@@ -313,6 +325,7 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
 - Tasks marked `*` are optional. Skipping them leaves the app complete but untested by property tests. Two of them are stretch goals for a solo build: the timed replay (9.3) and the MCP tool (10.2). Skipping 10.2 gives up the MCP bonus track.
 - Intents are data. Adding one later means writing an `IntentDefinition` and, if it needs new signals, extending the event fields and the features. Candidate intents and signals (assignee changes, issue links, page views) are in the design's discussion of the registry.
 - The Rovo agent layer (10.1 and 10.8) is built after the baseline works. If time runs short, the app is still complete without 10.8, but it then gives up the agent-decision story.
+- Confluence page edits are read at inference time (task 6.24), not captured by a trigger, because Forge triggers and storage are separate for each product.
 - Task 13 holds the candidate intents in priority order. Decide which to build later, based on progress and time. The app is complete without any of them (Requirement 19.5).
 - Each property test task maps to exactly one design property and runs against in-memory fakes with no real network call.
 - Requirements 12, 14, 15 and 16 are checked by the manifest smoke test and by the checklist in tasks 12.2 to 12.4.
@@ -325,9 +338,9 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
   "waves": [
     { "id": 0, "tasks": ["1.1"] },
     { "id": 1, "tasks": ["1.2", "1.3", "2.1"] },
-    { "id": 2, "tasks": ["2.2", "4.1", "6.1", "6.2", "6.5", "6.20", "9.1"] },
+    { "id": 2, "tasks": ["2.2", "4.1", "6.1", "6.2", "6.5", "6.20", "6.24", "9.1"] },
     { "id": 3, "tasks": ["2.3", "2.4", "2.5", "3.1", "4.2", "4.3", "4.4", "4.5", "6.3", "6.9", "6.14", "6.16"] },
-    { "id": 4, "tasks": ["3.2", "3.3", "3.4", "3.5", "3.6", "6.4", "6.6", "6.7", "6.8", "6.12", "6.13", "6.18", "6.19", "6.21", "9.2"] },
+    { "id": 4, "tasks": ["3.2", "3.3", "3.4", "3.5", "3.6", "6.4", "6.6", "6.7", "6.8", "6.12", "6.13", "6.18", "6.19", "6.21", "6.25", "9.2"] },
     { "id": 5, "tasks": ["5", "6.10", "6.11", "6.15", "6.17", "6.22", "6.23", "8.1", "8.3", "9.3", "9.4", "9.5", "10.1", "10.2"] },
     { "id": 6, "tasks": ["7", "8.2", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "9.6", "10.4", "10.5", "10.6", "10.8", "13.1"] },
     { "id": 7, "tasks": ["8.10", "8.11", "10.3", "10.7", "10.9", "10.10", "10.11", "12.1", "13.2"] },
