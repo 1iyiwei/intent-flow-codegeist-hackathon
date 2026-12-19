@@ -9,6 +9,7 @@ The project is built by one person in a few days, so the design narrows scope ev
 - **One loop.** Every component serves the epic-split / unacknowledged-blocker loop on Jira epics. No Bitbucket, no onboarding copilot.
 - **A rules baseline over a registry of intents.** Baseline inference is a pure function from `Window_Features` to a hypothesis. Nothing is trained and the app calls no external model, so it costs nothing to run, is instant, and is deterministic, which makes it easy to test and to explain. Intents live in an `Intent_Registry` that the engine iterates, so the first release ships two intents and adding another is adding one entry (Requirement 17).
 - **State, not only events.** Stalled work produces no events, so a trigger-fed history cannot see it. The engine also reads the current statuses of the epic's child issues and measures how long the epic has been idle, and the blocker intent scores from those (Requirement 3.6).
+- **One store and one set of triggers per product.** Forge storage and triggers are separate for each Atlassian product, and we confirmed on a demo site that a Confluence page update reaches only the Confluence installation. So Jira activity is captured by Jira triggers into Jira-side storage, and Confluence page edits are read at inference time from the version history of the pages linked to the epic (Requirement 3.9). Consent never has to cross products.
 - **Forge-only, no egress, no billing.** All logic runs in Forge functions with Forge storage. The manifest declares no external fetch permission, no Forge LLMs module and no Forge Remote. The Forge LLMs API has no free allowance and bills the developer, so it is deliberately not used.
 - **The Rovo agent reasons, Forge validates.** The agent reads the features, the events and the rule-based result through a context action, answers in conversation, and may record its own assessment through a second action. Forge checks that assessment against the recorded events before storing it, and the panel shows it separately from the rule-based result (Requirement 18). The agent's model is the one Atlassian provides to Rovo agents, billed to the site's Rovo credits and not to the developer.
 - **Seeded demo.** A fresh install has no history, so a bundled `Seed_Dataset` and a `Replay_Command` populate the Issue Panel immediately, with a visible "Demo data" label.
@@ -23,12 +24,13 @@ The design maps onto the 19 requirements in `requirements.md`. Requirements 12, 
 ```mermaid
 graph TB
     subgraph "Forge App: Intent Flow"
-        Trig[Forge Triggers<br/>issue updated/commented/transitioned,<br/>page updated]
+        Trig[Forge Jira Triggers<br/>issue updated and commented]
         EC[Event Capture]
         CM[Consent Manager]
         FE[Feature Extractor]
         TGC[Teamwork Graph Client]
         SNAP[Jira Snapshot Reader]
+        PER[Page Edit Reader]
         IE[Inference Engine<br/>Intent Registry + Scoring Rules]
         Panel[Issue Panel<br/>Jira issue panel module]
         Rovo[Rovo Agent<br/>Context + Record actions]
@@ -39,6 +41,7 @@ graph TB
 
     TWGraph[Teamwork Graph API]
     JiraREST[Jira REST API]
+    ConfREST[Confluence REST API]
 
     Trig --> EC
     EC --> CM
@@ -51,6 +54,8 @@ graph TB
     IE --> FE --> Store
     IE --> TGC --> TWGraph
     IE --> SNAP --> JiraREST
+    IE --> PER --> ConfREST
+    PER --> JiraREST
     IE --> Store
     Panel -- "apply action" --> JiraREST
     Replay --> CM
@@ -72,6 +77,7 @@ sequenceDiagram
     participant FE as Feature Extractor
     participant TGC as Teamwork Graph Client
     participant SNAP as Jira Snapshot Reader
+    participant PER as Page Edit Reader
     participant Store as Activity Store
 
     User->>Panel: open epic
@@ -82,7 +88,9 @@ sequenceDiagram
     else opted in
         IE->>SNAP: readJiraSnapshot(epicKey)
         SNAP-->>IE: child statuses, or errored flag
-        IE->>FE: buildWindowFeatures(user, epicKey, snapshot)
+        IE->>PER: readLinkedPageEdits(epicKey, user)
+        PER-->>IE: page_updated events, or errored flag
+        IE->>FE: buildWindowFeatures(user, epicKey, snapshot, pageEvents)
         FE->>Store: read Activity_Events
         FE-->>IE: Window_Features
         alt insufficient
@@ -122,7 +130,7 @@ const CONSENT_PROMPT_TEXT: string;                               // Requirement 
 
 ### Event Capture
 
-Subscribes to three Forge product events: `avi:jira:updated:issue`, `avi:jira:commented:issue` and `avi:confluence:updated:page`. Jira has no separate transition event. A status transition arrives as `avi:jira:updated:issue` with a changelog item for the `status` field (with human-readable `fromString` and `toString`), so the handler stores such an update as `issue_transitioned` and any other update as `issue_updated`. Jira and Confluence also emit `viewed` events, which this release does not capture. For each trigger payload:
+Subscribes to two Forge Jira events: `avi:jira:updated:issue` and `avi:jira:commented:issue`. Confluence page events are deliberately not captured here, because a Confluence trigger runs in the Confluence installation and cannot reach the Jira-side store or the consent record; the Page Edit Reader covers page edits instead. Jira has no separate transition event. A status transition arrives as `avi:jira:updated:issue` with a changelog item for the `status` field (with human-readable `fromString` and `toString`), so the handler stores such an update as `issue_transitioned` and any other update as `issue_updated`. Jira and Confluence also emit `viewed` events, which this release does not capture. For each trigger payload:
 
 1. Ask the Consent Manager. If the user is not opted in, drop the event (Requirements 1.1, 2.1).
 2. Normalize the payload into an `Activity_Event`: user account ID, action type, artifact key and type, `epicKey`, timestamp, and an excerpt truncated to 280 characters (Requirement 2.2).
@@ -176,7 +184,7 @@ Definitions used by `extractWindowFeatures`:
 - `buildEventWindow` keeps events with `epicKey` equal to the given epic, then returns the smaller of "last 20" and "last 7 days before the latest event".
 - A transition is **delayed** when the gap since the previous event on the same artifact inside the window exceeds 3 days.
 - A **child comment** is an `issue_commented` event whose `artifactKey` differs from the epic key.
-- A **linked page edit** is a `page_updated` event in the window.
+- A **linked page edit** is a `page_updated` event in the window. These come from the Page Edit Reader, or from the replay seed data, never from a trigger. The inference merges them with the stored events before calling `buildEventWindow`.
 - `idleMs` is `now` minus the timestamp of the newest event in the window, and 0 when the window is empty and no snapshot is available.
 - `inProgressOver7dCount` and `inReviewOver5dCount` count the snapshot children whose flags are set.
 - `insufficient` is true exactly when the window has fewer than 3 events and the snapshot has no child that is In Progress or in a review status. A stalled epic with few events but stale children is therefore not insufficient.
@@ -225,9 +233,37 @@ It does not use `statusCategoryChangedDate`. That field changes only when the st
 
 The thresholds (7 days In Progress, 5 days in review) come from one practitioner article on aging-ticket red flags. They are constants and can be tuned.
 
+### Page Edit Reader
+
+Reads the user's recent edits to the Confluence pages linked to an epic, at the moment an inference runs. It exists because a Confluence trigger cannot feed the Jira-side store (see "One store and one set of triggers per product" above).
+
+```typescript
+interface PageEditResult { events: ActivityEvent[]; errored: boolean; }
+
+function readLinkedPageEdits(epicKey: string, userAccountId: string, now: Date): Promise<PageEditResult>;
+
+// Pure and independently testable: turns page versions into events.
+function pageVersionsToEvents(
+  pageId: string,
+  versions: { number: number; authorId: string; createdAt: string; message?: string }[],
+  userAccountId: string,
+  epicKey: string,
+  now: Date,
+): ActivityEvent[];
+```
+
+`readLinkedPageEdits` works in two steps, both as the invoking user (`asUser()`):
+
+1. Read the epic's Jira remote links (`GET /rest/api/3/issue/{epicKey}/remotelink`) and keep up to 10 that point to Confluence pages, extracting each page ID from the link's global ID or URL.
+2. For each page, read its version history through the Confluence REST API and keep the versions authored by the user within the last 7 days.
+
+Each kept version becomes an `ActivityEvent` with `actionType: 'page_updated'`, `artifactType: 'confluence_page'`, the page ID as `artifactKey`, the version time as `timestamp`, the version message (or an empty string) as `excerpt`, and the epic key. Nothing is stored. Any error returns `{ events: [], errored: true }`.
+
+The remote-link step is the weakest part. A [Jira ticket](https://jira.atlassian.com/browse/JRASERVER-67392) reports that remote links to Confluence pages may lack titles, so the reader relies on the page ID, not the title. Three details are unverified and must be checked on the demo site before relying on them: that a Jira-side function can call the Confluence REST API as the user, that the remote link carries a usable page ID, and the exact scope name (a community answer names `read:page:confluence`, to be confirmed with `forge lint`). If the cross-product call does not work, the fallback is that page edits come only from the seeded demo data.
+
 ### Intent Registry and Inference Engine
 
-The engine orchestrates one inference: consent check, feature extraction, related artifacts, scoring every registered intent, hypothesis construction, persistence. Everything specific to one intent lives in an `IntentDefinition`, and the engine only iterates the registry (Requirement 17). The scoring and construction steps are pure functions.
+The engine orchestrates one inference: consent check, reading the Jira snapshot and the linked page edits, feature extraction, related artifacts, scoring every registered intent, hypothesis construction, persistence. Everything specific to one intent lives in an `IntentDefinition`, and the engine only iterates the registry (Requirement 17). The scoring and construction steps are pure functions.
 
 ```typescript
 interface IntentDefinition {
@@ -456,7 +492,7 @@ Loads the bundled `Seed_Dataset` (at least 12 events), shifts timestamps so the 
 
 ### Learning Notes
 
-`LEARNING.md` has one section per Platform_Capability, each stating what it does, how Intent Flow uses it and a link to its official documentation (Requirement 16). Sections to write, each when its task is done: Forge functions and the manifest; Forge product triggers; Forge storage; UI Kit and the Jira issue panel module; the Jira REST API with `asUser()` and the JQL history operators (including why `statusCategoryChangedDate` cannot see a status change inside one category); the Teamwork Graph API; Rovo agents and actions; MCP. A capability reported as Preview is marked as such. The Teamwork Graph API and the `rovo:mcp` and `rovo:skill` modules were described as Preview in an Atlassian community thread, so their status needs checking in the current docs when they are written up.
+`LEARNING.md` has one section per Platform_Capability, each stating what it does, how Intent Flow uses it and a link to its official documentation (Requirement 16). Sections to write, each when its task is done: Forge functions and the manifest; Forge product triggers; Forge storage; UI Kit and the Jira issue panel module; the Jira REST API with `asUser()` and the JQL history operators (including why `statusCategoryChangedDate` cannot see a status change inside one category); Jira remote links and the Confluence REST API version history, and why they replace a Confluence trigger (storage and triggers are separate for each product); the Teamwork Graph API; Rovo agents and actions; MCP. A capability reported as Preview is marked as such. The Teamwork Graph API and the `rovo:mcp` and `rovo:skill` modules were described as Preview in an Atlassian community thread, so their status needs checking in the current docs when they are written up.
 
 ## Data Models
 
@@ -711,6 +747,12 @@ For any snapshot, the findings of a hypothesis number at most 5, each names a ch
 
 **Validates: Requirements 5.12**
 
+### Property 37: Page versions map to the user's recent edits only
+
+For any list of page versions with arbitrary authors and times, any user and any current time, `pageVersionsToEvents` returns exactly one `page_updated` event for each version authored by that user within the last 7 days, none for any other version, and each event carries the page ID as its artifact key and the version time as its timestamp.
+
+**Validates: Requirements 3.9**
+
 ## Error Handling
 
 | Failure | Where | Handling |
@@ -718,6 +760,7 @@ For any snapshot, the findings of a hypothesis number at most 5, each names a ch
 | Storage write fails during event capture | Event Capture | Log with the event identifier and return normally, so no exception reaches the trigger runtime (Req 2.5). |
 | Teamwork Graph API errors or returns empty | Teamwork Graph Client | Return `errored: true` and an empty list. The engine continues with generic action summaries and sets `lacksGraphContext` (Req 4.3). |
 | Jira search for the snapshot fails | Jira Snapshot Reader | Return `errored: true` and no children. The engine sets the snapshot counts to 0 and `lacksJiraSnapshot`, and the panel shows a notice (Req 3.8, 7.9). |
+| Finding or reading the linked pages fails | Page Edit Reader | Return `errored: true` and no events. The engine continues without page edits and sets `lacksGraphContext` (Req 3.10). |
 | Unexpected exception inside inference | Inference Engine | Catch, log without excerpts, return `{ kind: 'error', category: 'classification_error' }` (Req 5.11). The panel shows the category and a retry control (Req 7.5). |
 | Too few events | Inference Engine | Return `insufficient_data`. The panel says more activity is needed (Req 5.7). |
 | Jira REST API rejects an applied action | Apply flow | Return `{ kind: 'rejected', reason }`, show the reason, write no `AppliedAction`, keep the action retryable (Req 8.5). |
@@ -746,6 +789,7 @@ The properties run against in-memory fakes: a fake `Activity_Store`, a mocked Ji
 - The storage-failure path of Event Capture with a failing storage mock (Req 2.5).
 - The Teamwork Graph client against a mocked HTTP client (Req 4.1).
 - The Jira Snapshot Reader against a mocked Jira client: the query sequence, the 50-child cap and the failure path (Req 3.6, 3.7, 3.8). A manual check on a real site confirms that `parent = <EPIC>` returns the children and that `NOT status CHANGED AFTER` flags the right issues.
+- The Page Edit Reader against mocked Jira and Confluence clients: the remote-link lookup, the 10-page cap, the per-user version filter and the failure path (Req 3.9, 3.10). A manual check on the demo site confirms that a Jira-side function can call the Confluence API as the user and that a remote link to a wiki page yields a usable page ID.
 - Storing a hypothesis with a timestamp (Req 5.8) and the classification-error path (Req 5.11).
 - Seed dataset: at least 12 events, and `classify` returns epic split with confidence of at least 0.6 on it (Req 11.1); timed replay sequencing with short injected delays (Req 11.5); replay without opt-in writes nothing (Req 11.6).
 - Panel flows: loading state (Req 7.2), error category with retry (Req 7.5), refresh (Req 7.6), graph-context notice (Req 7.7).
