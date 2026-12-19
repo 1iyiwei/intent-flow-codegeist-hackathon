@@ -240,7 +240,7 @@ Reads the user's recent edits to the Confluence pages linked to an epic, at the 
 ```typescript
 interface PageEditResult { events: ActivityEvent[]; errored: boolean; }
 
-function readLinkedPageEdits(epicKey: string, userAccountId: string, now: Date): Promise<PageEditResult>;
+function readLinkedPageEdits(epicKey: string, childKeys: string[], userAccountId: string, now: Date): Promise<PageEditResult>;
 
 // Pure and independently testable: turns page versions into events.
 function pageVersionsToEvents(
@@ -254,12 +254,12 @@ function pageVersionsToEvents(
 
 `readLinkedPageEdits` works in two steps, both as the invoking user (`asUser()`):
 
-1. Read the epic's Jira remote links (`GET /rest/api/3/issue/{epicKey}/remotelink`) and keep up to 10 that point to Confluence pages, extracting each page ID from the link's global ID or URL.
+1. Read the Jira remote links (`GET /rest/api/3/issue/{key}/remotelink`) of the epic and of up to 10 of its children, taken from the snapshot, and keep up to 10 pages in total. A link counts as a page when its URL is on the site's own host and matches `/wiki/spaces/{space}/pages/{id}`; the page ID is the number after `pages/`. Other links are ignored, including whiteboards and external URLs.
 2. For each page, read its version history through the Confluence REST API and keep the versions authored by the user within the last 7 days.
 
 Each kept version becomes an `ActivityEvent` with `actionType: 'page_updated'`, `artifactType: 'confluence_page'`, the page ID as `artifactKey`, the version time as `timestamp`, the version message (or an empty string) as `excerpt`, and the epic key. Nothing is stored. Any error returns `{ events: [], errored: true }`.
 
-The remote-link step is the weakest part. A [Jira ticket](https://jira.atlassian.com/browse/JRASERVER-67392) reports that remote links to Confluence pages may lack titles, so the reader relies on the page ID, not the title. Three details are unverified and must be checked on the demo site before relying on them: that a Jira-side function can call the Confluence REST API as the user, that the remote link carries a usable page ID, and the exact scope name (a community answer names `read:page:confluence`, to be confirmed with `forge lint`). If the cross-product call does not work, the fallback is that page edits come only from the seeded demo data.
+The remote-link step is the weakest part. On the demo site, adding a Confluence page through Jira's "Add a link" dialog produces a plain web link, with a URL and no Confluence application type, so the reader recognizes pages by URL pattern. A [Jira ticket](https://jira.atlassian.com/browse/JRASERVER-67392) also reports that remote links to Confluence pages may lack titles, so the reader relies on the page ID, not the title. If the child keys are not available because the snapshot failed, only the epic's own links are read. Three details are unverified and must be checked on the demo site before relying on them: that a Jira-side function can call the Confluence REST API as the user, that the page URLs on the site follow the pattern the reader parses, and the exact scope name (a community answer names `read:page:confluence`, to be confirmed with `forge lint`). If the cross-product call does not work, the fallback is that page edits come only from the seeded demo data.
 
 ### Intent Registry and Inference Engine
 
