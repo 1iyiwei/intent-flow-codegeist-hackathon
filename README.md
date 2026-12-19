@@ -70,5 +70,4 @@ npm run lint        # forge lint
 ## Ideation
 
 Ideation with [Gemini](./docs/gemini.md) and [Muse](./docs/muse.md).
-
-Built with Kiro and Claude.
+Built with Kiro.
