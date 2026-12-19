@@ -83,7 +83,7 @@ Users often get frustrated or confused, and yet tools such as Jira and Confluenc
 
 \* Built with
 
-Kiro, Atlassian Forge, UI Kit, Rovo, Jira and Confluence REST APIs, TypeScript, Vitest, fast-check.
+Kiro, Atlassian Forge, UI Kit, Rovo, Jira and Confluence REST APIs, TypeScript, Vitest, fast-check
 
 "Try it out" links
 https://github.com/1iyiwei/intent-flow-codegeist-hackathon
@@ -93,6 +93,7 @@ https://github.com/1iyiwei/intent-flow-codegeist-hackathon
 TODO: the public YouTube link.
 
 \* Provide a URL to an installation link for the judges and review team to test your application.
+From [here](https://developer.atlassian.com/console/myapps/2bc5ea36-2cf7-4527-a0e7-587677bc2b83/manage/distribution):
 
 https://developer.atlassian.com/console/install/2bc5ea36-2cf7-4527-a0e7-587677bc2b83?signature=AYABeBmkEeTWQR65U54L%2B4ftOp0AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBm9WTDyAQsO%2FlRzG0kQQR8wAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDL8z6TqGlSYvlGIqAQIBEIA7DShhYZ5LE7jxGnVhZ7FJS1dnl4GORH2oLwxdpdtFJlx7BXC8hfZxUCnW3UtKa6nQeWTauqAlNaTEdysAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEaTdBlpMEYSxn6J3wouk5FAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMuyKU%2FvfPIXIopsYmAgEQgDu2qsHUdDjx5BO2GpSXzQDmwXL4GF2Z7iA1tWjhCeTbMpi2BNJBn4lbUwdDvde2QjbANq8yddZ6iP%2F3jwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAYg5kBnmDV7NmZHljWR9NuMAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwG8lRItYhQeP%2BA55sCARCAO7BLO7X2R9uH85fVcujMeOK6cf%2B9Q49BTFOVi62xhUUj5GbCn8pJj%2FpIRfDoIpb40SV5nlXw2zBKHCxJAgAAAAAMAAAQAAAAAAAAAAAAAAAAAHJX2Tn5XiZqfsyE5zvnsOH%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJrqgF6tvJQjaoFdh8IuCjejIwP%2FbtsqYLg%2BkeGju1o0RvlQdsN4xpxeA3Zpfx4IF62C2YLFgJzTfkrB8stIpyZ7Ds%3D&product=confluence&product=jira
 
