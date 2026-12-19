@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { adfToText, captureEvent, describePayloadShape, normalizeJiraTrigger } from '../src/captureCore';
+import { adfToText, captureEvent, normalizeJiraTrigger } from '../src/captureCore';
 import type { CaptureDeps } from '../src/captureCore';
 import { createConsentManager } from '../src/consent';
 import { eventsKey } from '../src/storage/keys';
@@ -125,14 +125,6 @@ describe('adfToText', () => {
   it('passes plain strings through and returns an empty string for anything else', () => {
     expect(adfToText('plain')).toBe('plain');
     expect(adfToText(undefined)).toBe('');
-  });
-});
-
-describe('describePayloadShape', () => {
-  it('reports names and types but no values', () => {
-    const shape = JSON.stringify(describePayloadShape(commentPayload({ comment: { body: { type: 'doc', text: 'SECRET' }, created: 'x' } })));
-    expect(shape).toContain('commentKeys');
-    expect(shape).not.toContain('SECRET');
   });
 });
 

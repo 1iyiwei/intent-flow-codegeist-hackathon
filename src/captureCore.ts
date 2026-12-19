@@ -131,32 +131,6 @@ function epicKeyFromIssue(issue: Json, issueKey: string): string | null | undefi
   return type ? null : undefined; // we saw the type and found no parent: no epic. Otherwise, unknown.
 }
 
-/** Describes the shape of a payload, with field names and types but no values, for debug logs. */
-export function describePayloadShape(payload: unknown): Json {
-  const p = obj(payload) ?? {};
-  const issue = obj(p.issue);
-  const fields = issue ? obj(issue.fields) : null;
-  const changelog = obj(p.changelog);
-  const comment = obj(p.comment);
-  return {
-    eventType: text(p.eventType),
-    keys: Object.keys(p).sort(),
-    selfGenerated: p.selfGenerated === true,
-    timestampType: typeof p.timestamp,
-    hasFieldsUpdated: fields ? typeof fields.updated === 'string' : null,
-    issueKeys: issue ? Object.keys(issue).sort() : null,
-    fieldKeys: fields ? Object.keys(fields).sort() : null,
-    issueType: fields ? text(obj(fields.issuetype)?.name) : null,
-    hasParent: fields ? obj(fields.parent) !== null : null,
-    changelogKeys: changelog ? Object.keys(changelog).sort() : null,
-    changelogFields: Array.isArray(changelog?.items)
-      ? (changelog!.items as unknown[]).map((i) => text(obj(i)?.field))
-      : null,
-    commentKeys: comment ? Object.keys(comment).sort() : null,
-    commentBodyIsObject: comment ? obj(comment.body) !== null : null,
-  };
-}
-
 // ---- storing
 
 const sameEvent = (a: ActivityEvent, b: ActivityEvent) =>
