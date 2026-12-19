@@ -45,7 +45,7 @@ Check the Forge CLI docs for the Node versions it supports. The app targets the 
 
 > To be completed as the features land (tasks 8 and 9).
 
-Forge issue panels are hidden by default in Jira. Open an epic, then use the **Apps** button or the **•••** menu to show the **Intent Flow** panel. A temporary "Intent Flow (debug)" page under **Apps** in the main navigation shows the same scaffold UI.
+Open an epic. **Intent Flow** appears as a collapsible group on the right side of the issue, under the fields. (Forge issue panels are hidden by default in Jira, so the app also adds a visible issue context group.) You can also open **Intent Flow** from your apps in Jira's main navigation, type an epic key, and work from there.
 
 ## Replay command
 

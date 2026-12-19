@@ -21,6 +21,7 @@ Functions are serverless. Atlassian runs your handler on demand in its own [Node
 | Manifest entry | What it is for |
 |---|---|
 | `jira:issuePanel` | The [issue panel](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/) that will show the inferred intent. `render: native` means UI Kit. |
+| `jira:issueContext` | An [issue context](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-context/) group: a collapsible section on the right side of the issue, under the fields. It shows the same UI as the panel, and it is visible without clicking anything, which the issue panel is not. |
 | `jira:globalPage` | A temporary [global page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-global-page/) for debugging, because issue panels are hard to find. |
 | `trigger` | A [trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/trigger/) that runs a function on Jira and Confluence events. |
 | `rovo:agent` and `action` | A [Rovo agent](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent/) and an [action](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/) it can call. |
