@@ -41,7 +41,7 @@ The app's logs contain a one-way hash of your account ID, the epic key, the outc
 - **Opt out** in the Intent Flow panel. This deletes your recorded activity, results and Rovo agent assessments at once. Applied-suggestion records are kept because they hold no account ID and describe changes already made in Jira.
 - **Load demo activity** replaces earlier demo activity, and opting out deletes it too.
 - Opt out before an admin uninstalls the app, to be sure your data is deleted.
-- The app does not yet act on Atlassian's reports of closed accounts. Until it does, a closed account's data stays until it is deleted as above.
+- **Closed accounts.** Once a week the app reports the account IDs it holds data for to Atlassian's personal data reporting API, as Atlassian requires. When Atlassian reports an account as closed, the app erases all of that account's data, including its consent record. Atlassian can show users which apps hold their data on their Atlassian account profile.
 
 ## Contact
 

@@ -128,6 +128,17 @@ const CONSENT_PROMPT_TEXT: string;                               // Requirement 
 
 `optOut` writes the opt-out record first, then deletes the user's `events:{userAccountId}` list every `hypothesis:{userAccountId}:*` key and every `assessment:{userAccountId}:*` key, within 5 seconds. It touches no other user's keys. `Applied_Action` records stay, because they describe changes already made in Jira. The prompt text states the recorded action types, where data is stored, and that no data leaves the Atlassian platform.
 
+### Personal Data Reporter
+
+A weekly scheduled trigger (`personal-data-report`) that meets Atlassian's [user privacy guide](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) for apps that store personal data (Requirements 1.6, 1.7). It runs once per installation, with no user.
+
+```typescript
+function collectAccounts(store: KeyValueStore): Promise<{ accountId: string; updatedAt: string }[]>;
+function runPersonalDataReport(deps: { store; report; logger }): Promise<{ reported: number; erased: number; updated: number }>;
+```
+
+Every account the app holds data for has a consent record, opted in or out, so the `consent:` keys are the complete list. Each account is reported with the older of its consent time and its oldest stored event. The real `report` is `privacy.reportPersonalData` from `@forge/api`, which pages over the 90-account limit. For an account reported `closed`, the app deletes its events, results, assessments and consent record. Applied-action records hold no account ID, so they stay. An account reported `updated` needs nothing, because the app stores no profile data. The run never acts on an ID it did not report, and logs counts only.
+
 ### Event Capture
 
 Subscribes to two Forge Jira events: `avi:jira:updated:issue` and `avi:jira:commented:issue`. Confluence page events are deliberately not captured here, because a Confluence trigger runs in the Confluence installation and cannot reach the Jira-side store or the consent record; the Page Edit Reader covers page edits instead. Jira has no separate transition event. A status transition arrives as `avi:jira:updated:issue` with a changelog item for the `status` field (with human-readable `fromString` and `toString`), so the handler stores such an update as `issue_transitioned` and any other update as `issue_updated`. Jira and Confluence also emit `viewed` events, which this release does not capture. For each trigger payload:
