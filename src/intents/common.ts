@@ -20,6 +20,8 @@ export function describeEvent(event: ActivityEvent): string {
       return `You commented on ${event.artifactKey}.`;
     case 'issue_transitioned':
       return `You moved ${event.artifactKey} to a new status.`;
+    case 'issue_assigned':
+      return event.excerpt === 'unassigned' ? `You unassigned ${event.artifactKey}.` : `You reassigned ${event.artifactKey} to someone else.`;
     case 'issue_updated':
       return `You updated ${event.artifactKey}.`;
   }

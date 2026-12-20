@@ -16,7 +16,7 @@ Everything is stored in the app's Forge storage on your Atlassian site, kept by 
 |---|---|
 | Your Atlassian account ID | Used as the key for the records below |
 | Your consent choice | Opted in or out, and when |
-| Your recent activity on Jira issues | For each issue update, status change or comment: the issue key, the kind of action, the time and a short excerpt. For a comment, the excerpt is up to 280 characters of its text. For an update, it is only the names of the changed fields and, for a status change, the old and new status names. The newest 200 events are kept. |
+| Your recent activity on Jira issues | For each issue update, status change, comment or reassignment: the issue key, the kind of action, the time and a short excerpt. For a comment, the excerpt is up to 280 characters of its text. For an update, it is only the names of the changed fields and, for a status change, the old and new status names. For a reassignment, it is only "reassigned" or "unassigned": who the issue went to is not stored. The newest 200 events are kept. |
 | Results for each epic | The intent the app inferred, its confidence, references to the events behind it, and its suggestions |
 | Rovo agent assessments | If you use the Intent Flow agent in Rovo, the assessment it records: a label, a confidence, its reasoning, references to events, and suggestions |
 | Applied suggestions | When you apply a suggestion: the kind of change, the issue keys it changed and the time. This record holds no account ID. |

@@ -49,6 +49,8 @@ Versions have a major and a minor part. Adding scopes made a **major** version (
 
 **Read more.** [Getting started with Forge](https://developer.atlassian.com/platform/forge/getting-started/) and the [Jira events reference](https://developer.atlassian.com/platform/forge/events-reference/jira/).
 
+**Adding an intent.** Each intent is one entry in `src/intents/registry.ts`: a score, an evidence rule, a findings rule and an action rule. The panel, the Rovo agent and the MCP tool pick it up with no other change, because they read labels and results from the registry. Review limbo and spec drift were added this way. The harder part is the score: a new intent must not take over results that an existing one explains better. Our first spec-drift formula did exactly that, because page edits are also the strongest epic-split signal, and a test that pins the demo's result caught it.
+
 ## Forge storage
 
 **What it is.** The [Key-Value Store](https://developer.atlassian.com/platform/forge/runtime-reference/storage-api-basic/) (`@forge/kvs`) keeps JSON values under string keys: `kvs.set`, `kvs.get`, `kvs.delete`, and `kvs.query()` to list keys by prefix. It needs the `storage:app` scope.
@@ -77,12 +79,13 @@ The code never builds a key by hand. `src/storage/keys.ts` checks every part of 
 
 **What it is.** A [trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/trigger/) runs one of your functions when something happens in Jira or Confluence, with no user action. You list the events in the manifest, and the platform calls your handler with a payload.
 
-**How Intent Flow uses it.** Two Jira events, `avi:jira:updated:issue` and `avi:jira:commented:issue`, feed `src/capture.ts`. The handler decides what to record in this order: ignore other event types and events caused by the app itself (`selfGenerated`), find the user, check consent, work out which epic the issue belongs to, then store the event. Consent comes before any lookup or write.
+**How Intent Flow uses it.** Three Jira events, `avi:jira:updated:issue`, `avi:jira:commented:issue` and `avi:jira:assigned:issue`, feed `src/capture.ts`. The handler decides what to record in this order: ignore other event types and events caused by the app itself (`selfGenerated`), find the user, check consent, work out which epic the issue belongs to, then store the event. Consent comes before any lookup or write.
 
 **What we learned about the events.** The [Jira events reference](https://developer.atlassian.com/platform/forge/events-reference/jira/) has the details.
 
 - **There is no "transitioned" event.** A status change arrives as `avi:jira:updated:issue` with a changelog item for the `status` field. We store such an update as a transition.
-- **Assignment fires twice.** Assigning an issue sends both an assigned event and an updated event, so a handler for both would double count. We subscribe to updated only.
+- **Assignment can fire twice.** Atlassian's reference says assigning an issue also sends an updated event, while a community thread reports updated events for assignments stopped once an app dropped the assigned subscription. To be safe we subscribe to both, and treat two reassignment events of one user on one issue within 60 seconds as one, because the two deliveries may carry slightly different times. Each reassignment logs its source event, so the live logs show which one actually arrives.
+- **Compare identities, do not store them.** To tell a handoff from taking a ticket yourself, the handler compares the new assignee's account ID with the actor's, then keeps only "reassigned" or "unassigned". Storing the other person's ID would be personal data about someone who never opted in.
 - **A comment event also fires when a comment is edited.**
 - **Comments are not plain text.** The body is Atlassian Document Format, a tree of nodes, so we collect its text nodes.
 - **Confluence events do not reach Jira.** We checked on the demo site: a Confluence page update was delivered only to the Confluence installation, and the Jira comment only to the Jira installation. Triggers and storage are both separate for each product, so a Confluence trigger could not write to the store the Jira panel reads, or check the consent record. Page edits are read from Confluence's version history when an inference runs instead.
@@ -217,3 +220,9 @@ The prompt is a text file (`resources/agent/prompts/intent-flow.txt`) with tests
 - **Never report "unknown".** Jira APIs can return the account ID `unknown`, and the guide says not to report it.
 - **Store no profile data.** Because the app keeps no names or emails, an "updated" account needs no change, and the simplest way to comply is to keep it that way.
 - **A test found a bug in the test.** A property test with the accounts `user-1` and `user-10` failed because the test matched keys with `includes(":user-1")`, which also matches `user-10`. The app's own prefixes end with a colon, so they were already safe, and a new test pins that down.
+
+## Live finding: unassign changelog shape
+
+- **Unassign has no `to` key.** When an issue is unassigned in Jira, the `assignee` item in the `avi:jira:updated:issue` changelog has only `from` and `fromString`. The `to` and `toString` keys are absent, not null. Code must treat "old value present, new value absent" as an unassign, so a check for `to` alone misses it.
+- **Only updated events arrived.** During live testing no `avi:jira:assigned:issue` events showed up in the logs, only `avi:jira:updated:issue`. Capture therefore records `issue_assigned` from the updated event and dedups it within 60 seconds, in case both events fire for one change.
+- **Log what you skip.** Skipped assignment events now log `recorded:"nothing"` with `itemKeys` and `changelogKeys`, so a shape mismatch like this is visible in `forge logs` without guessing.

@@ -25,6 +25,6 @@ export function classify(
     confidence: score,
     evidence: definition.selectEvidence(window).slice(0, 5),
     findings: definition.selectFindings(snapshot).slice(0, 5),
-    suggestedActions: definition.buildActions({ epicKey, features, relatedTitles, snapshot }),
+    suggestedActions: definition.buildActions({ epicKey, features, relatedTitles, snapshot, window }),
   };
 }

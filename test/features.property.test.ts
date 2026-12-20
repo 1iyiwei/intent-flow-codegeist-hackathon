@@ -78,6 +78,22 @@ describe('feature extraction properties', () => {
       const usable = snapshot.errored ? [] : snapshot.children;
       expect(f.inProgressOver7dCount).toBe(usable.filter((c) => c.inProgressOver7d).length);
       expect(f.inReviewOver5dCount).toBe(usable.filter((c) => c.inReviewOver5d).length);
+      // Silent handoffs, counted the slow way: distinct issues with a reassignment that has no
+      // status change within an hour and no comment of 40+ characters within a day.
+      const silent = new Set<string>();
+      for (const a of window) {
+        if (a.actionType !== 'issue_assigned') continue;
+        let explained = false;
+        for (const o of window) {
+          if (o.artifactKey !== a.artifactKey) continue;
+          const gap = Math.abs(eventTime(o) - eventTime(a));
+          if (o.actionType === 'issue_transitioned' && gap <= 3600_000) explained = true;
+          if (o.actionType === 'issue_commented' && gap <= 24 * 3600_000 && o.excerpt.trim().length >= 40) explained = true;
+        }
+        if (!explained) silent.add(a.artifactKey);
+      }
+      expect(f.silentHandoffCount).toBe(silent.size);
+      expect(f.inProgressChildCount).toBe(usable.filter((c) => c.statusCategory === 'indeterminate' && !/review/i.test(c.statusName)).length);
       expect(f.snapshotAvailable).toBe(!snapshot.errored);
 
       // Same inputs, same output.

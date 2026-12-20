@@ -6,7 +6,7 @@ import type { ConsentRecord } from './types';
 /** Shown in the Issue Panel before a user opts in (Requirement 1.2). */
 export const CONSENT_PROMPT_TEXT =
   'Intent Flow guesses what you are trying to do on a Jira epic. If you opt in, it records which issues you ' +
-  'update, comment on or move between statuses: the action, the issue key, the time and a short excerpt of up to ' +
+  'update, comment on, move between statuses or hand to someone else: the action, the issue key, the time and a short excerpt of up to ' +
   '280 characters. When you open an epic, it also reads the edit history of the Confluence pages linked to it. ' +
   'Everything is stored in this site\'s Forge storage for this app and is not sent outside the Atlassian ' +
   'platform. You can opt out at any time, which deletes your recorded activity and results.';

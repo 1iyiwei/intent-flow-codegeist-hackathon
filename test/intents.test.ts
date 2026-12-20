@@ -17,7 +17,7 @@ const [epicSplit, blocker] = INTENT_REGISTRY;
 
 const zeroFeatures = (overrides: Partial<WindowFeatures> = {}): WindowFeatures => ({
   insufficient: false,
-  countsByActionType: { issue_updated: 0, issue_commented: 0, issue_transitioned: 0, page_updated: 0 },
+  countsByActionType: { issue_updated: 0, issue_commented: 0, issue_transitioned: 0, issue_assigned: 0, page_updated: 0 },
   timeGapsMs: [],
   delayedTransitionCount: 0,
   childCommentCount: 0,
@@ -25,17 +25,19 @@ const zeroFeatures = (overrides: Partial<WindowFeatures> = {}): WindowFeatures =
   idleMs: 0,
   inProgressOver7dCount: 0,
   inReviewOver5dCount: 0,
+  inProgressChildCount: 0,
+  silentHandoffCount: 0,
   snapshotAvailable: true,
   ...overrides,
 });
 
 describe('the initial registry', () => {
-  it('starts with epic split and then the blocker, and has nothing else', () => {
-    expect(INTENT_REGISTRY.map((d) => d.id)).toEqual(['preparing_to_split_epic', 'unacknowledged_blocker']);
+  it('starts with epic split and the blocker, followed by the enabled candidates in priority order', () => {
+    expect(INTENT_REGISTRY.map((d) => d.id)).toEqual(['preparing_to_split_epic', 'unacknowledged_blocker', 'review_limbo', 'spec_drift', 'silent_handoff']);
   });
 
   it('gives the seeded demo shape (3 page edits, 5 child comments, 4 updates) a confident epic split', () => {
-    const f = zeroFeatures({ linkedPageEditCount: 3, childCommentCount: 5, countsByActionType: { issue_updated: 4, issue_commented: 5, issue_transitioned: 0, page_updated: 3 } });
+    const f = zeroFeatures({ linkedPageEditCount: 3, childCommentCount: 5, countsByActionType: { issue_updated: 4, issue_commented: 5, issue_transitioned: 0, issue_assigned: 0, page_updated: 3 } });
     expect(epicSplit.score(f)).toBeCloseTo(0.96, 10);
     expect(selectIntent(INTENT_REGISTRY, f).definition.id).toBe('preparing_to_split_epic');
   });
@@ -52,7 +54,7 @@ describe('the initial registry', () => {
 });
 
 describe('suggested actions and findings', () => {
-  const ctx = (relatedTitles: string[]) => ({ epicKey: 'E-1', features: zeroFeatures(), relatedTitles, snapshot: emptySnapshot });
+  const ctx = (relatedTitles: string[]) => ({ epicKey: 'E-1', features: zeroFeatures(), relatedTitles, snapshot: emptySnapshot, window: [] });
 
   it('uses related titles for child issue summaries, at most three, skipping blanks', () => {
     const [action] = epicSplit.buildActions(ctx(['  Design   doc ', '', 'API spec', 'Rollout plan', 'Fourth']));
@@ -203,21 +205,28 @@ describe('intent properties', () => {
   // Feature: intent-flow, Property 16: Suggested actions are well formed for the selected intent
   test.prop([scenarioArb], runs)('Property 16: actions have a supported type and non-empty values', (s) => {
     const { result } = run(s);
-    expect(result.suggestedActions).toHaveLength(1);
-    const [action] = result.suggestedActions;
-    if (result.intentId === 'preparing_to_split_epic') {
-      expect(action.type).toBe('create_child_issues');
+    const children = new Set(s.snapshot.errored ? [] : s.snapshot.children.map((c) => c.key));
+    for (const action of result.suggestedActions) {
       if (action.type === 'create_child_issues') {
+        expect(result.intentId).toBe('preparing_to_split_epic');
         expect(action.summaries.length).toBeGreaterThanOrEqual(1);
         expect(action.summaries.length).toBeLessThanOrEqual(3);
         expect(action.summaries.every((summary) => summary.trim().length > 0)).toBe(true);
-      }
-    } else {
-      expect(action.type).toBe('add_comment');
-      if (action.type === 'add_comment') {
-        expect(action.issueKey).toBe('E-1');
+      } else {
+        expect(action.type).toBe('add_comment');
+        if (action.type !== 'add_comment') continue;
         expect(action.body.trim().length).toBeGreaterThan(0);
+        // A comment targets the epic, one of its child issues as the snapshot reports them, or,
+        // for a handoff, an issue the user reassigned in this window.
+        const reassigned = new Set(run(s).window.filter((e) => e.actionType === 'issue_assigned').map((e) => e.artifactKey));
+        expect(action.issueKey === 'E-1' || children.has(action.issueKey) || (result.intentId === 'silent_handoff' && reassigned.has(action.issueKey))).toBe(true);
+        expect(action.issueKey).toMatch(/^[A-Z][A-Z0-9_]*-\d+$/);
       }
+    }
+    if (result.intentId === 'preparing_to_split_epic' || result.intentId === 'unacknowledged_blocker') {
+      expect(result.suggestedActions).toHaveLength(1);
+    } else {
+      expect(result.suggestedActions.length).toBeLessThanOrEqual(3);
     }
   });
 
@@ -235,9 +244,17 @@ describe('intent properties', () => {
   test.prop([scenarioArb], runs)('Property 36: findings are at most 5 and name stale children of a working snapshot', (s) => {
     const { result } = run(s);
     expect(result.findings.length).toBeLessThanOrEqual(5);
-    const stale = new Set(s.snapshot.errored ? [] : s.snapshot.children.filter((c) => c.inProgressOver7d).map((c) => c.key));
-    expect(result.findings.every((f) => stale.has(f.issueKey))).toBe(true);
-    if (result.intentId === 'preparing_to_split_epic') expect(result.findings).toEqual([]);
+    const usable = s.snapshot.errored ? [] : s.snapshot.children;
+    const contributing: Record<string, Set<string>> = {
+      preparing_to_split_epic: new Set(),
+      unacknowledged_blocker: new Set(usable.filter((c) => c.inProgressOver7d).map((c) => c.key)),
+      review_limbo: new Set(usable.filter((c) => c.inReviewOver5d).map((c) => c.key)),
+      spec_drift: new Set(usable.filter((c) => c.statusCategory === 'indeterminate' && !/review/i.test(c.statusName)).map((c) => c.key)),
+      silent_handoff: new Set(),
+    };
+    const allowed = contributing[result.intentId!];
+    expect(allowed).toBeDefined();
+    expect(result.findings.every((f) => allowed.has(f.issueKey))).toBe(true);
   });
 });
 

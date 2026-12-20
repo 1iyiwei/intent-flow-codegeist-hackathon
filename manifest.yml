@@ -29,6 +29,7 @@ modules:
       events:
         - avi:jira:updated:issue
         - avi:jira:commented:issue
+        - avi:jira:assigned:issue
   scheduledTrigger:
     - key: personal-data-report
       function: personalDataReport
