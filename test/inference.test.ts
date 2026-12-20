@@ -66,23 +66,24 @@ describe('requestInference', () => {
     expect(await store.get(hypothesisKey(USER, 'E-1'))).toEqual(result.value);
   });
 
-  it('flags missing graph context when related artifacts are empty or the page reader failed, and not otherwise', async () => {
-    const artifact = [{ key: 'P-1', title: 'Design', type: 'confluence_page' as const, updatedAt: iso(BASE_TIME) }];
-    const cases: Array<[Partial<InferenceDeps>, boolean]> = [
-      [{ readRelated: async () => ({ artifacts: artifact, errored: false }) }, false],
-      [{ readRelated: async () => ({ artifacts: [], errored: false }) }, true],
-      [{ readRelated: async () => ({ artifacts: artifact, errored: true }) }, true],
-      [{ readRelated: async () => ({ artifacts: artifact, errored: false }), readPageEdits: async () => ({ events: [], errored: true }) }, true],
+  it('flags a failed reader only: the unbuilt related-artifacts reader and empty results never set a flag', async () => {
+    const erroredSnapshot = { children: [], errored: true };
+    const cases: Array<[string, Partial<InferenceDeps>, boolean, boolean]> = [
+      ['related reader errors', { readRelated: async () => ({ artifacts: [], errored: true }) }, false, false],
+      ['related reader empty', { readRelated: async () => ({ artifacts: [], errored: false }) }, false, false],
+      ['page reader and snapshot empty', { readPageEdits: async () => ({ events: [], errored: false }), readSnapshot: async () => ({ children: [], errored: false }) }, false, false],
+      ['page reader errors', { readPageEdits: async () => ({ events: [], errored: true }) }, true, false],
+      ['snapshot errors', { readSnapshot: async () => erroredSnapshot }, false, true],
     ];
-    for (const [overrides, expected] of cases) {
+    for (const [, overrides, expectedPages, expectedSnapshot] of cases) {
       const { deps, store, consent } = setup(overrides);
       await consent.optIn(USER);
       await store.set(eventsKey(USER), seededLikeEvents());
       const result = await requestInference(deps, USER, 'E-1');
-      expect(result.kind === 'hypothesis' && result.value.lacksGraphContext).toBe(expected);
+      expect(result.kind === 'hypothesis' && result.value.lacksGraphContext).toBe(expectedPages);
+      expect(result.kind === 'hypothesis' && result.value.lacksJiraSnapshot).toBe(expectedSnapshot);
     }
   });
-
   it('uses related titles in the suggested child issue summaries', async () => {
     const { deps, store, consent } = setup({
       readRelated: async () => ({ artifacts: [{ key: 'P-1', title: 'Rollout plan', type: 'confluence_page', updatedAt: iso(BASE_TIME) }], errored: false }),
