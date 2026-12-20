@@ -127,14 +127,24 @@ describe('capturing reassignments', () => {
     expect(assigned({ changelog: { from: ME, to: OTHER } })?.event.actionType).toBe('issue_assigned');
     expect(assigned({ issue: { key: 'S-1', fields: { assignee: { accountId: OTHER } } } })?.event.actionType).toBe('issue_assigned');
     expect(assigned({ issue: { key: 'S-1', fields: { assignee: null } } })?.event.excerpt).toBe('unassigned');
-    expect(assigned({ changelog: { items: [{ field: 'assignee', to: ME }] } })).toBeNull();
-    expect(assigned({})).toBeNull();
+    // Self-assignments and assigned events that say nothing are only logged, never stored.
+    expect(assigned({ changelog: { items: [{ field: 'assignee', to: ME }] } })?.skip).toBe(true);
+    expect(assigned({})?.skip).toBe(true);
+    expect(assigned({ changelog: { items: [{ field: 'assignee', to: OTHER }] } })?.skip).toBeUndefined();
   });
 
   it('classifies the kind of a reassignment from the payload', () => {
     expect(assignmentKind({}, [{ field: 'Assignee', to: OTHER }], ME)).toBe('away');
     expect(assignmentKind({}, [{ fieldId: 'assignee', to: '' }], ME)).toBe('unassigned');
     expect(assignmentKind({}, [], ME)).toBe('unknown');
+    expect(assignmentKind({}, [{ field: 'assignee' }], ME)).toBe('unknown');
+    expect(assignmentKind({}, [{ field: 'assignee', tmpToAccountId: OTHER }], ME)).toBe('away');
+  });
+
+  it('recognizes a cleared assignee in the shape seen on a live site: an old value and no new one', () => {
+    expect(assignmentKind({}, [{ field: 'assignee', fieldtype: 'jira', from: ME, fromString: 'Me' }], ME)).toBe('unassigned');
+    const cleared = normalizeJiraTrigger(update([{ field: 'assignee', fieldtype: 'jira', from: ME, fromString: 'Me' }]), NOW)!;
+    expect(cleared.event).toMatchObject({ actionType: 'issue_assigned', excerpt: 'unassigned' });
   });
 
   it('stores one event when Jira reports the same reassignment twice, a moment apart', async () => {
@@ -159,9 +169,22 @@ describe('capturing reassignments', () => {
     await consent.optIn(ME);
     await captureEvent(deps, update([{ field: 'assignee', to: OTHER }]));
     const line = String(logger.info.mock.calls[0][0]);
-    expect(JSON.parse(line)).toEqual({ event: 'capture_assignment', source: 'avi:jira:updated:issue', kind: 'away', recorded: 'issue_assigned' });
+    expect(JSON.parse(line)).toEqual({
+      event: 'capture_assignment', source: 'avi:jira:updated:issue', kind: 'away', recorded: 'issue_assigned',
+      itemKeys: ['field', 'to'], changelogKeys: ['id', 'items'],
+    });
     expect(line).not.toContain(OTHER);
     expect(line).not.toContain(ME);
     expect(line).not.toContain('S-1');
+  });
+
+  it('logs an assigned event it skips, and stores nothing for it', async () => {
+    const store = new MemoryStore();
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const consent = createConsentManager(store, () => NOW);
+    await consent.optIn(ME);
+    await captureEvent({ store, consent, logger, now: () => NOW }, { eventType: 'avi:jira:assigned:issue', atlassianId: ME, issue: { key: 'S-1' }, changelog: { items: [{ field: 'assignee', to: ME }] } });
+    expect(JSON.parse(String(logger.info.mock.calls[0][0]))).toMatchObject({ source: 'avi:jira:assigned:issue', kind: 'self', recorded: 'nothing' });
+    expect(await store.get(eventsKey(ME))).toBeUndefined();
   });
 });

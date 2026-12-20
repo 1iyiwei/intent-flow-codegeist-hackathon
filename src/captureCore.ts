@@ -56,15 +56,21 @@ export function parseEventTime(value: unknown): string | null {
  */
 export type AssignmentKind = 'away' | 'unassigned' | 'self' | 'unknown';
 
+const isAssigneeItem = (i: Json) => String(i.field ?? i.fieldId ?? '').toLowerCase() === 'assignee';
+
 export function assignmentKind(payload: Json, items: Json[], actor: string): AssignmentKind {
-  const item = items.find((i) => String(i.field ?? i.fieldId ?? '').toLowerCase() === 'assignee');
+  const item = items.find(isAssigneeItem);
   const changelog = obj(payload.changelog);
   const fields = obj(obj(payload.issue)?.fields);
   let to: unknown;
   let known = false;
-  if (item && 'to' in item) {
-    to = item.to;
-    known = true;
+  if (item) {
+    const newValue = 'to' in item ? item.to : item.tmpToAccountId;
+    if (typeof newValue === 'string' && newValue.length > 0) return newValue === actor ? 'self' : 'away';
+    // A cleared assignee. Jira documents "to" as null then, but on a live site the field was left
+    // out altogether, so an assignee change with an old value and no new one is an unassignment.
+    if (newValue === null || newValue === '' || 'from' in item || 'fromString' in item) return 'unassigned';
+    return 'unknown';
   } else if (changelog && 'to' in changelog) {
     to = changelog.to;
     known = true;
@@ -82,6 +88,10 @@ export interface NormalizedTrigger {
   event: Omit<ActivityEvent, 'epicKey'>;
   /** Set when the event changed the assignee, for a diagnostic log line. */
   assignment?: AssignmentKind;
+  /** The names of the fields the reassignment carried, never their values, for the same log line. */
+  assignmentShape?: { itemKeys: string[] | null; changelogKeys: string[] | null };
+  /** True when the event is only logged, not stored: an assigned event that adds nothing. */
+  skip?: boolean;
   /** The epic key when the payload tells us, null when it clearly has none, undefined when unknown. */
   epicKeyFromPayload: string | null | undefined;
   issueKey: string;
@@ -108,6 +118,8 @@ export function normalizeJiraTrigger(payload: unknown, now: Date): NormalizedTri
   let commentTime: string | null = null;
   let excerpt: string;
   let assignment: AssignmentKind | undefined;
+  let assignmentShape: NormalizedTrigger['assignmentShape'];
+  let skip = false;
 
   if (eventType === 'avi:jira:commented:issue') {
     const comment = obj(p.comment);
@@ -119,7 +131,14 @@ export function normalizeJiraTrigger(payload: unknown, now: Date): NormalizedTri
     const items = Array.isArray(changelog?.items) ? (changelog!.items as unknown[]).map(obj).filter((i): i is Json => !!i) : [];
     const statusItem = items.find((item) => item.field === 'status');
     const touchesAssignee = eventType === 'avi:jira:assigned:issue' || items.some((i) => String(i.field ?? i.fieldId ?? '').toLowerCase() === 'assignee');
-    if (touchesAssignee) assignment = assignmentKind(p, items, userAccountId);
+    if (touchesAssignee) {
+      assignment = assignmentKind(p, items, userAccountId);
+      const assigneeItem = items.find(isAssigneeItem);
+      assignmentShape = {
+        itemKeys: assigneeItem ? Object.keys(assigneeItem).sort() : null,
+        changelogKeys: changelog ? Object.keys(changelog).sort() : null,
+      };
+    }
 
     if (statusItem) {
       // A status change wins: an update that also changes the assignee is a handoff with a status change, so not silent.
@@ -131,8 +150,11 @@ export function normalizeJiraTrigger(payload: unknown, now: Date): NormalizedTri
       excerpt = assignment === 'unassigned' ? 'unassigned' : 'reassigned';
     } else if (eventType === 'avi:jira:assigned:issue') {
       // Taking an issue yourself is not a handoff, and an unclear assignment event adds nothing:
-      // the matching update event, if any, is recorded instead.
-      return null;
+      // the matching update event, if any, is recorded instead. It is still logged, so the live
+      // logs show whether assigned events arrive at all.
+      actionType = 'issue_updated';
+      excerpt = 'changed: assignee';
+      skip = true;
     } else {
       actionType = 'issue_updated';
       // Field names and status names only. Field values (descriptions, summaries) are never copied.
@@ -164,6 +186,8 @@ export function normalizeJiraTrigger(payload: unknown, now: Date): NormalizedTri
     issueKey,
     identifier: `${eventType}|${issueKey}`,
     ...(assignment ? { assignment } : {}),
+    ...(assignmentShape ? { assignmentShape } : {}),
+    ...(skip ? { skip } : {}),
   };
 }
 
@@ -241,8 +265,17 @@ export async function captureEvent(deps: CaptureDeps, payload: unknown): Promise
     // is logged: the source event and the kind, never an account id or an issue key.
     if (normalized.assignment) {
       const source = normalized.identifier.split('|')[0];
-      deps.logger.info(JSON.stringify({ event: 'capture_assignment', source, kind: normalized.assignment, recorded: normalized.event.actionType }));
+      deps.logger.info(
+        JSON.stringify({
+          event: 'capture_assignment',
+          source,
+          kind: normalized.assignment,
+          recorded: normalized.skip ? 'nothing' : normalized.event.actionType,
+          ...normalized.assignmentShape,
+        }),
+      );
     }
+    if (normalized.skip) return;
 
     let epicKey = normalized.epicKeyFromPayload;
     if (epicKey === undefined) {
