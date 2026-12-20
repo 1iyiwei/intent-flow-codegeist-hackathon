@@ -220,3 +220,9 @@ The prompt is a text file (`resources/agent/prompts/intent-flow.txt`) with tests
 - **Never report "unknown".** Jira APIs can return the account ID `unknown`, and the guide says not to report it.
 - **Store no profile data.** Because the app keeps no names or emails, an "updated" account needs no change, and the simplest way to comply is to keep it that way.
 - **A test found a bug in the test.** A property test with the accounts `user-1` and `user-10` failed because the test matched keys with `includes(":user-1")`, which also matches `user-10`. The app's own prefixes end with a colon, so they were already safe, and a new test pins that down.
+
+## Live finding: unassign changelog shape
+
+- **Unassign has no `to` key.** When an issue is unassigned in Jira, the `assignee` item in the `avi:jira:updated:issue` changelog has only `from` and `fromString`. The `to` and `toString` keys are absent, not null. Code must treat "old value present, new value absent" as an unassign, so a check for `to` alone misses it.
+- **Only updated events arrived.** During live testing no `avi:jira:assigned:issue` events showed up in the logs, only `avi:jira:updated:issue`. Capture therefore records `issue_assigned` from the updated event and dedups it within 60 seconds, in case both events fire for one change.
+- **Log what you skip.** Skipped assignment events now log `recorded:"nothing"` with `itemKeys` and `changelogKeys`, so a shape mismatch like this is visible in `forge logs` without guessing.
