@@ -46,7 +46,8 @@ export const eventArbWithin = (spanMs: number): fc.Arbitrary<ActivityEvent> =>
     artifactType: fc.constantFrom('jira_issue' as const, 'confluence_page' as const),
     epicKey: fc.constantFrom('E-1', 'E-2', null),
     timestamp: timestampWithin(spanMs),
-    excerpt: fc.string({ maxLength: 20 }),
+    // Some excerpts are long enough to count as a handoff note (40 characters or more).
+    excerpt: fc.oneof(fc.string({ maxLength: 20 }), fc.string({ minLength: 40, maxLength: 60 })),
   });
 
 /** Events spread over 30 days, so the 7-day limit usually decides the window. */
@@ -82,6 +83,7 @@ export const featuresArb: fc.Arbitrary<WindowFeatures> = fc.record({
     issue_updated: countArb,
     issue_commented: countArb,
     issue_transitioned: countArb,
+    issue_assigned: countArb,
     page_updated: countArb,
   }),
   timeGapsMs: fc.array(fc.integer({ min: 0, max: 30 * MS_PER_DAY }), { maxLength: 20 }),
@@ -92,5 +94,6 @@ export const featuresArb: fc.Arbitrary<WindowFeatures> = fc.record({
   inProgressOver7dCount: countArb,
   inReviewOver5dCount: countArb,
   inProgressChildCount: countArb,
+  silentHandoffCount: countArb,
   snapshotAvailable: fc.boolean(),
 });

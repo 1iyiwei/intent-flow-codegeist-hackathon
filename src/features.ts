@@ -8,6 +8,34 @@ export const WINDOW_MAX_EVENTS = 20;
 export const WINDOW_MAX_AGE_MS = 7 * MS_PER_DAY;
 export const DELAYED_TRANSITION_MS = 3 * MS_PER_DAY;
 export const MIN_EVENTS_FOR_INFERENCE = 3;
+/** A status change this close to a reassignment counts as part of the handoff. */
+export const HANDOFF_TRANSITION_MS = 60 * 60 * 1000;
+/** A comment this close to a reassignment, and at least this long, counts as a handoff note. */
+export const HANDOFF_NOTE_MS = 24 * 60 * 60 * 1000;
+export const HANDOFF_NOTE_MIN_LENGTH = 40;
+
+/**
+ * The issues the user handed to someone else silently: a reassignment with no status change
+ * within an hour of it, and no comment of 40 or more characters within a day of it, on the same
+ * issue. Newest handoff first, each issue once. Only the user's own comments are recorded, so a
+ * note written by someone else does not count.
+ */
+export function silentHandoffKeys(window: ActivityEvent[]): string[] {
+  const keys: string[] = [];
+  const handoffs = window.filter((e) => e.actionType === 'issue_assigned').sort((a, b) => eventTime(b) - eventTime(a));
+  for (const handoff of handoffs) {
+    const at = eventTime(handoff);
+    const explained = window.some((other) => {
+      if (other.artifactKey !== handoff.artifactKey) return false;
+      const gap = Math.abs(eventTime(other) - at);
+      if (other.actionType === 'issue_transitioned') return gap <= HANDOFF_TRANSITION_MS;
+      if (other.actionType === 'issue_commented') return gap <= HANDOFF_NOTE_MS && other.excerpt.trim().length >= HANDOFF_NOTE_MIN_LENGTH;
+      return false;
+    });
+    if (!explained && !keys.includes(handoff.artifactKey)) keys.push(handoff.artifactKey);
+  }
+  return keys;
+}
 
 /** Oldest first. Ties are broken by the event reference so the order is always the same. */
 function chronological(events: ActivityEvent[]): ActivityEvent[] {
@@ -98,6 +126,7 @@ export function extractWindowFeatures(
     inProgressOver7dCount: children.filter((c) => c.inProgressOver7d).length,
     inReviewOver5dCount: children.filter((c) => c.inReviewOver5d).length,
     inProgressChildCount: children.filter((c) => c.statusCategory === 'indeterminate' && !REVIEW_STATUS.test(c.statusName)).length,
+    silentHandoffCount: silentHandoffKeys(window).length,
     snapshotAvailable: !snapshot.errored,
   };
 }

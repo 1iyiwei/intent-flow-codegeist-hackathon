@@ -4,6 +4,7 @@ export const ACTION_TYPES: readonly ActionType[] = [
   'issue_updated',
   'issue_commented',
   'issue_transitioned',
+  'issue_assigned',
   'page_updated',
 ];
 

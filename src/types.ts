@@ -2,7 +2,7 @@
 // arrays and objects. Timestamps are ISO 8601 strings, never Date objects. That keeps values
 // identical after a trip through Forge storage (which serializes with JSON.stringify).
 
-export type ActionType = 'issue_updated' | 'issue_commented' | 'issue_transitioned' | 'page_updated';
+export type ActionType = 'issue_updated' | 'issue_commented' | 'issue_transitioned' | 'issue_assigned' | 'page_updated';
 
 /** One recorded user action on a Jira issue or a Confluence page. */
 export interface ActivityEvent {
@@ -29,6 +29,7 @@ export interface WindowFeatures {
   inProgressOver7dCount: number; // from the Jira snapshot
   inReviewOver5dCount: number; // from the Jira snapshot
   inProgressChildCount: number; // children In Progress right now, not counting review statuses, from the Jira snapshot
+  silentHandoffCount: number; // issues the user handed to someone else with no status change or note around it
   snapshotAvailable: boolean;
 }
 

@@ -16,7 +16,7 @@ const NOW = new Date(BASE_TIME + 30 * MS_PER_DAY);
 
 const features = (overrides: Partial<WindowFeatures> = {}): WindowFeatures => ({
   insufficient: false,
-  countsByActionType: { issue_updated: 0, issue_commented: 0, issue_transitioned: 0, page_updated: 0 },
+  countsByActionType: { issue_updated: 0, issue_commented: 0, issue_transitioned: 0, issue_assigned: 0, page_updated: 0 },
   timeGapsMs: [],
   delayedTransitionCount: 0,
   childCommentCount: 0,
@@ -25,6 +25,7 @@ const features = (overrides: Partial<WindowFeatures> = {}): WindowFeatures => ({
   inProgressOver7dCount: 0,
   inReviewOver5dCount: 0,
   inProgressChildCount: 0,
+  silentHandoffCount: 0,
   snapshotAvailable: true,
   ...overrides,
 });
@@ -84,7 +85,7 @@ describe('spec drift', () => {
   });
 
   it('wins when the spec changes quietly under work in progress', () => {
-    const f = features({ linkedPageEditCount: 3, inProgressChildCount: 2, countsByActionType: { issue_updated: 2, issue_commented: 0, issue_transitioned: 0, page_updated: 3 } });
+    const f = features({ linkedPageEditCount: 3, inProgressChildCount: 2, countsByActionType: { issue_updated: 2, issue_commented: 0, issue_transitioned: 0, issue_assigned: 0, page_updated: 3 } });
     expect(selectIntent(INTENT_REGISTRY, f).definition.id).toBe('spec_drift');
   });
 
