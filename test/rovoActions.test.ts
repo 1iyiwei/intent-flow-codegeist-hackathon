@@ -119,6 +119,15 @@ describe('getIntentContext', () => {
     expect(context.notice).toMatch(/below 0\.6 is a weak signal/);
   });
 
+  it('sets the context flags only for a reader that failed, as the panel does', async () => {
+    const { deps } = await setup();
+    deps.inference.readRelated = async () => ({ artifacts: [], errored: true });
+    const ok = await getIntentContext(deps, USER, 'E-1', undefined);
+    expect(ok).toMatchObject({ kind: 'context', lacksGraphContext: false, lacksJiraSnapshot: false });
+    const { deps: failing } = await setup();
+    failing.inference.readPageEdits = async () => ({ events: [], errored: true });
+    expect(await getIntentContext(failing, USER, 'E-1', undefined)).toMatchObject({ lacksGraphContext: true, lacksJiraSnapshot: false });
+  });
   it('stores the rule-based result when there is none, and reuses the stored one, with the same id, afterwards', async () => {
     const { deps, store } = await setup();
     const first = await getIntentContext(deps, USER, 'E-1', undefined);

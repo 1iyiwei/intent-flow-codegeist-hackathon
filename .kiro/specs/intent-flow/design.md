@@ -789,9 +789,9 @@ For any list of page versions with arbitrary authors and times, any user and any
 | Failure | Where | Handling |
 |---|---|---|
 | Storage write fails during event capture | Event Capture | Log with the event identifier and return normally, so no exception reaches the trigger runtime (Req 2.5). |
-| Teamwork Graph API errors or returns empty | Teamwork Graph Client | Return `errored: true` and an empty list. The engine continues with generic action summaries and sets `lacksGraphContext` (Req 4.3). |
+| Teamwork Graph API errors or returns empty | Teamwork Graph Client | Return `errored: true` and an empty list. The engine continues with generic action summaries and sets no flag, because this reader is not built yet and an empty result is not a failure (Req 4.3, 7.7). |
 | Jira search for the snapshot fails | Jira Snapshot Reader | Return `errored: true` and no children. The engine sets the snapshot counts to 0 and `lacksJiraSnapshot`, and the panel shows a notice (Req 3.8, 7.9). |
-| Finding or reading the linked pages fails | Page Edit Reader | Return the events read so far and `errored: true`. The engine continues with them and sets `lacksGraphContext` (Req 3.11). A single unreadable or missing page is skipped without a flag (Req 3.10). |
+| Finding or reading the linked pages fails | Page Edit Reader | Return the events read so far and `errored: true`. The engine continues with them and sets `lacksGraphContext`, the only source of that flag. The panel then says the linked Confluence pages could not be read (Req 3.11, 7.7). A single unreadable or missing page is skipped without a flag (Req 3.10). |
 | Unexpected exception inside inference | Inference Engine | Catch, log without excerpts, return `{ kind: 'error', category: 'classification_error' }` (Req 5.11). The panel shows the category and a retry control (Req 7.5). |
 | Too few events | Inference Engine | Return `insufficient_data`. The panel says more activity is needed (Req 5.7). |
 | Jira REST API rejects an applied action | Apply flow | Return `{ kind: 'rejected', reason }`, show the reason, write no `AppliedAction`, keep the action retryable (Req 8.5). |

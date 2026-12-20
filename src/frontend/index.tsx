@@ -177,13 +177,13 @@ const App = () => {
         )}
 
         {block.graphContextMissing && (
-          <SectionMessage appearance="warning" title="Related context was unavailable">
-            <Text>Related Confluence and Jira context could not be read, so suggestions use only your activity.</Text>
+          <SectionMessage appearance="warning" title="Linked Confluence pages could not be read">
+            <Text>Suggestions do not include your edits to those pages.</Text>
           </SectionMessage>
         )}
         {block.jiraSnapshotMissing && (
-          <SectionMessage appearance="warning" title="Current statuses were unavailable">
-            <Text>The current status of the child issues could not be read, so stalled work cannot be detected.</Text>
+          <SectionMessage appearance="warning" title="Child issues could not be read">
+            <Text>Stalled work cannot be detected without them.</Text>
           </SectionMessage>
         )}
 

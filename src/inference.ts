@@ -113,14 +113,16 @@ export async function runInference(
     const related = await attempt(() => deps.readRelated(epicKey), { artifacts: [], errored: true });
     const relatedTitles = selectRelatedTitles(related.artifacts);
     const classification = classify(deps.registry, window, features, epicKey, relatedTitles, snapshot);
-    const lacksGraphContext = related.errored || related.artifacts.length === 0 || pageEdits.errored;
+    // Only a reader that ran and failed counts. The Teamwork Graph reader is not built yet, and an empty
+    // result (no linked pages, no children) is not a failure, so neither sets a flag.
+    const lacksGraphContext = pageEdits.errored;
     const childrenRead = snapshot.errored ? null : snapshot.children.length;
 
     const hypothesis: IntentHypothesis = {
       ...classification,
       id: deps.newId(),
       createdAt: now.toISOString(),
-      // Requirement 4.3: an error and an empty result both count as missing context.
+      // lacksGraphContext means the linked Confluence pages could not be read (Requirement 4.3).
       lacksGraphContext,
       lacksJiraSnapshot: snapshot.errored,
       childrenRead,
