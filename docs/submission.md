@@ -20,6 +20,8 @@ Information entered below will appear on your public project page.
 
 ### Project Story
 
+\* About the project
+
 #### Inspiration
 
 Users often get frustrated or confused, and yet tools such as Jira and Confluence don't always capture their implicit needs and intentions. We inject intelligence into these tools to capture them, without asking the user to write anything down.
@@ -69,7 +71,6 @@ Users often get frustrated or confused, and yet tools such as Jira and Confluenc
 
 #### What's next
 
-- More intents from the same registry: review limbo, spec drift (a linked page edited while child issues are in progress), silent handoffs and reopen loops.
 - Related context from the Teamwork Graph.
 - Tuning the score weights on real data instead of hand-set values.
 
