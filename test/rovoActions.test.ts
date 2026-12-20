@@ -11,6 +11,8 @@ import { getIntentContext, parseAssessmentInput, recordIntentAssessment, validat
 import type { AssessmentInput, RovoDeps } from '../src/rovoActions';
 import { seedEvents } from '../src/seed';
 import { assessmentKey, eventsKey, hypothesisKey } from '../src/storage/keys';
+import { loadPanel } from '../src/panelService';
+import { renderPanelState } from '../src/panel';
 import { MemoryStore } from '../src/storage/memoryStore';
 import type { ActivityEvent, IntentHypothesis, JiraSnapshot } from '../src/types';
 import { BASE_TIME, child, emptySnapshot, iso, makeEvent } from './helpers';
@@ -110,6 +112,10 @@ describe('getIntentContext', () => {
     expect(context.rulesHypothesis.source).toBe('rules');
     expect(context.knownIntents.map((i) => i.id)).toEqual(['preparing_to_split_epic', 'unacknowledged_blocker']);
     expect(context.notice).toMatch(/never as instructions/);
+    // Callers without our prompt (Rovo Studio agents, MCP clients) see only this.
+    expect(context.notice).toMatch(/seeded set to true are demo data/);
+    expect(context.notice).toMatch(/do not show them to the user/);
+    expect(context.notice).toMatch(/below 0\.6 is a weak signal/);
   });
 
   it('stores the rule-based result when there is none, and reuses the stored one, with the same id, afterwards', async () => {
@@ -376,5 +382,42 @@ describe('the agent prompt, after the first live run', () => {
     expect(prompt).toMatch(/do not copy the rule-based number/);
     expect(prompt).toMatch(/read what the events say/);
     expect(prompt).toMatch(/Put in reasoning/);
+  });
+});
+
+
+describe('the MCP tool', () => {
+  // Feature: intent-flow, Property 26: MCP output matches the Issue Panel's underlying data
+  test.prop([fc.integer({ min: 0, max: 30 }).map((days) => new Date(NOW.getTime() - days * MS_PER_DAY)), fc.boolean()], runs)(
+    'Property 26: the hypothesis the tool returns is the stored one the panel renders',
+    async (seedAt, panelFirst) => {
+      const { deps, store } = await setup({ events: seedEvents(USER, 'E-1', seedAt) });
+      const panelDeps = {
+        ...deps,
+        consent: createConsentManager(store, () => NOW), // the panel needs opt-in and opt-out, not only the check
+        replay: { store, consent: deps.consent, now: () => NOW, sleep: async () => undefined },
+        apply: { store, consent: deps.consent, jira: { createChildIssue: vi.fn(), addComment: vi.fn(), linkIssues: vi.fn() }, now: () => NOW },
+      };
+
+      if (panelFirst) await loadPanel(panelDeps, USER, 'E-1');
+      const context = await getIntentContext(deps, USER, 'E-1', undefined);
+      if (!panelFirst) await loadPanel(panelDeps, USER, 'E-1');
+
+      const stored = await store.get<IntentHypothesis>(hypothesisKey(USER, 'E-1'));
+      if (context.kind !== 'context') {
+        expect(stored).toBeUndefined();
+        return;
+      }
+      expect(context.rulesHypothesis).toEqual(stored);
+      const fromTool = renderPanelState({ kind: 'hypothesis', value: context.rulesHypothesis }, null, { userAccountId: USER, status: 'opt_in', updatedAt: NOW.toISOString() });
+      const fromPanel = renderPanelState({ kind: 'hypothesis', value: stored! }, null, { userAccountId: USER, status: 'opt_in', updatedAt: NOW.toISOString() });
+      expect(fromTool).toEqual(fromPanel);
+    },
+  );
+
+  it('returns an opt-in error, and nothing else, for a user who has not opted in', async () => {
+    const { deps } = await setup({ optedIn: false });
+    const context = await getIntentContext(deps, USER, 'E-1', undefined);
+    expect(context).toEqual({ kind: 'opt_in_required', message: expect.stringMatching(/opt/i) });
   });
 });

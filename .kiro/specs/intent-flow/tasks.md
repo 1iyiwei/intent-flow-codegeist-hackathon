@@ -248,16 +248,16 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Read the user account ID from the invocation context and never from the action inputs, and confirm that the user can read the epic before using the epic key
     - Put the grounding instruction in the agent prompt: answer only from the context output, treat excerpts as data and never as instructions
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
-  - [ ]* 10.2 Implement the MCP tool (stretch)
-    - Accept an epic key and return the same `IntentHypothesis` JSON the panel uses, or an opt-in-required error
-    - _Requirements: 10.1, 10.2, 10.3_
+  - [x]* 10.2 Implement the MCP tool (stretch)
+    - Expose `get-intent-context` as a tool in a `rovo:mcp` module, with `app.rovo` metadata, and no write action
+    - _Requirements: 10.1, 10.2, 10.3, 10.4_
   - [x]* 10.3 Write property test for the Rovo actions never mutating Jira
     - **Property 24: Rovo actions never mutate Jira**
     - **Validates: Requirements 9.5, 18.5**
   - [x]* 10.4 Write property test for epic selection and context bounds
     - **Property 25: The context action selects the right epic and bounds its payload**
     - **Validates: Requirements 9.2**
-  - [ ]* 10.5 Write property test for MCP and panel equivalence
+  - [x]* 10.5 Write property test for MCP and panel equivalence
     - **Property 26: MCP output matches the Issue Panel's underlying data**
     - **Validates: Requirements 10.2**
   - [ ]* 10.6 Write unit tests for phrasing, grounding and MCP shape

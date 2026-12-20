@@ -2,7 +2,7 @@
 
 An Atlassian Forge app for [Codegeist 2026](https://codegeist2026.devpost.com/) that guesses what a Jira user is implicitly trying to do on an epic, shows why, and offers one-click next steps.
 
-**Status:** working on a Forge demo site. Opt-in, activity capture, both intents, the panel with one-click apply, the Confluence and Jira readers, and the Rovo agent have all been tested live. Not built: the Teamwork Graph reader and the MCP tool. The plan and its progress are in [`.kiro/specs/intent-flow`](./.kiro/specs/intent-flow), and the submission text is in [`docs/submission.md`](./docs/submission.md).
+**Status:** working on a Forge demo site. Opt-in, activity capture, both intents, the panel with one-click apply, the Confluence and Jira readers, and the Rovo agent have all been tested live. The Rovo agent's read action is also exposed as an MCP tool (Rovo MCP is Preview). Not built: the Teamwork Graph reader. The plan and its progress are in [`.kiro/specs/intent-flow`](./.kiro/specs/intent-flow), and the submission text is in [`docs/submission.md`](./docs/submission.md).
 
 ## What it does
 
