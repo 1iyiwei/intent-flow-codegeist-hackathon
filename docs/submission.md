@@ -38,13 +38,14 @@ Users often get frustrated or confused, and yet tools such as Jira and Confluenc
 - **Explains itself.** The panel on the epic shows the intent, a confidence, and "Why I think this": the events and findings behind the guess. Below 60% it shows only the closest match and no suggestions.
 - **Suggests and applies.** For a split, it proposes child issues. For a blocker, it proposes a status-check comment. A confirmation shows the exact change, and a suggestion can be applied only once.
 - **A Rovo agent** answers "What am I probably trying to do?" from the same data, says whether it agrees with the rules and why, and can record its own assessment, which the panel shows in its own section.
+- **An MCP tool.** The agent's read action is also exposed through Rovo MCP, so a custom agent built in Rovo Studio, or an outside MCP client, can ask an epic's intent. Only reading is exposed.
 - **Demo activity.** A fresh install has no history, so one button loads clearly labeled demo activity.
 
 #### How we built it
 
-- **Forge only.** Forge functions, Forge storage, UI Kit, Jira and Confluence REST calls made as the signed-in user, and a Rovo agent with two actions. No external network access, no external model, no Forge Remote. Forge reports the app as eligible for Runs on Atlassian.
+- **Forge only.** Forge functions, Forge storage, UI Kit, Jira and Confluence REST calls made as the signed-in user, a Rovo agent with two actions, a Rovo MCP module, and a weekly scheduled trigger for Atlassian's personal data reporting. No external network access, no external model, no Forge Remote. Forge reports the app as eligible for Runs on Atlassian.
 - **Rules plus an agent.** The baseline is a set of transparent scoring rules over counts and timings, held in a registry so a new intent is one new entry. The Rovo agent adds what the rules cannot do: read the text.
-- **Tests.** About 210 automated tests, including property-based tests (fast-check) for the core rules: consent gating, deduplication, the event window, scoring, validation of agent input, and that applying twice changes nothing. A test follows the imports of the Rovo action handlers and fails if they can reach the code that writes to Jira.
+- **Tests.** About 225 automated tests, including property-based tests (fast-check) for the core rules: consent gating, deduplication, the event window, scoring, validation of agent input, and that applying twice changes nothing. A test follows the imports of the Rovo action handlers and fails if they can reach the code that writes to Jira.
 - **Spec first.** Requirements, a design and a task list were written before the code and kept up to date as live testing changed things. They are in `.kiro/specs/intent-flow`.
 
 #### Challenges
@@ -54,21 +55,22 @@ Users often get frustrated or confused, and yet tools such as Jira and Confluenc
 - **Forge issue panels are hidden by default**, and on our site we could not open ours from the issue. A visible issue context group fixed it.
 - **The Rovo agent kept asking a user who had opted in to opt in.** The user id was in a different place in the action's context than we assumed. A one-line log of the context's key names found it.
 - **A model copies what you hand it.** The agent's first assessment repeated the rule score. Asking it to judge from the text, and requiring its reasoning, made it a second opinion.
+- **A tool does not carry its agent's prompt.** A custom agent calling our MCP tool showed internal references and treated demo events as real, because it never saw our agent's instructions. The rules that matter now travel in the tool's own output.
 
 #### Accomplishments
 
 - It works end to end on a live site: opt in, capture, both readers, a confident result, apply, and the Rovo agent recording its own assessment.
 - The agent cannot change Jira, and that is enforced by a test, not just by its prompt.
+- It meets Atlassian's privacy requirements for apps that store personal data: opt-in, opt-out that deletes, and a weekly report to Atlassian's personal data reporting API that erases closed accounts' data.
 
 #### What we learned
 
-`LEARNING.md` in the repository has the details, capability by capability: the manifest and versions, storage, triggers, UI Kit surfaces, JQL history operators, Jira remote links, the Confluence version API and Rovo actions.
+`LEARNING.md` in the repository has the details, capability by capability: the manifest and versions, storage, triggers, UI Kit surfaces, JQL history operators, Jira remote links, the Confluence version API, Rovo actions, Rovo MCP and personal data reporting.
 
 #### What's next
 
 - More intents from the same registry: review limbo, spec drift (a linked page edited while child issues are in progress), silent handoffs and reopen loops.
-- Related context from the Teamwork Graph, and an MCP tool so external agents can ask for the intent.
-- Reporting stored account IDs to Atlassian's personal data reporting API, and erasing the data of closed accounts.
+- Related context from the Teamwork Graph.
 - Tuning the score weights on real data instead of hand-set values.
 
 #### How to try it
@@ -104,7 +106,7 @@ How to find your App ID: https://community.developer.atlassian.com/t/where-to-fi
 
 \* Explain how your project meets the main technology requirement.
 
-The project was built on Atlassian’s Forge platform and integrated with Jira, Confluence, and Rovo. Everything runs on Forge: Forge functions and storage, UI Kit surfaces on Jira epics, Forge triggers on Jira events, Jira and Confluence REST API calls made as the signed-in user, and a Forge Rovo agent with two Rovo actions. It declares no outside network access, calls no outside model and uses no Forge Remote, and Forge reports it as eligible for Runs on Atlassian.
+The project was built on Atlassian’s Forge platform and integrated with Jira, Confluence, and Rovo. Everything runs on Forge: Forge functions and storage, UI Kit surfaces on Jira epics, Forge triggers on Jira events, Jira and Confluence REST API calls made as the signed-in user, a Forge Rovo agent with two Rovo actions, a Rovo MCP module that exposes the read action as a tool, and a scheduled trigger for personal data reporting. It declares no outside network access, calls no outside model and uses no Forge Remote, and Forge reports it as eligible for Runs on Atlassian.
 
 
 \* Which Category are you submitting your project into?
@@ -115,13 +117,11 @@ Apps for Software Teams
 
 Our intelligence is based on the Jira and Confluence data often from software development teams: epics, their child issues and status changes, review queues, and the spec pages linked to them. The two intents it recognizes, an epic that is getting too big to deliver as one piece and work that has quietly stalled, are everyday problems for software teams.
 
-## Bonus categories
+## Bonus category
 
-| Category | How Intent Flow fits |
-|---|---|
-| Rovo agents | A Forge Rovo agent with a read action and a record action. The agent forms its own view from the text and records it, with validation and a separate panel section. |
-| Teamwork Graph | Not used. The related-context reader is designed but not built. |
-| Atlassian MCP | Not used. Planned as a future step. |
+Only one can be selected. **Selected: Best Agents (Rovo/Assignable agents).** A Forge Rovo agent with a read action and a record action. The agent forms its own view from the text and records it, with validation and a separate panel section.
+
+Also built, not entered: a Rovo MCP module that exposes the read action as a tool. Not used: the Teamwork Graph.
 
 \* Please tell us about your experience building with Forge. What worked well, what did you struggle with, and what would you improve?
 
