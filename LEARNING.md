@@ -79,12 +79,13 @@ The code never builds a key by hand. `src/storage/keys.ts` checks every part of 
 
 **What it is.** A [trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/trigger/) runs one of your functions when something happens in Jira or Confluence, with no user action. You list the events in the manifest, and the platform calls your handler with a payload.
 
-**How Intent Flow uses it.** Two Jira events, `avi:jira:updated:issue` and `avi:jira:commented:issue`, feed `src/capture.ts`. The handler decides what to record in this order: ignore other event types and events caused by the app itself (`selfGenerated`), find the user, check consent, work out which epic the issue belongs to, then store the event. Consent comes before any lookup or write.
+**How Intent Flow uses it.** Three Jira events, `avi:jira:updated:issue`, `avi:jira:commented:issue` and `avi:jira:assigned:issue`, feed `src/capture.ts`. The handler decides what to record in this order: ignore other event types and events caused by the app itself (`selfGenerated`), find the user, check consent, work out which epic the issue belongs to, then store the event. Consent comes before any lookup or write.
 
 **What we learned about the events.** The [Jira events reference](https://developer.atlassian.com/platform/forge/events-reference/jira/) has the details.
 
 - **There is no "transitioned" event.** A status change arrives as `avi:jira:updated:issue` with a changelog item for the `status` field. We store such an update as a transition.
-- **Assignment fires twice.** Assigning an issue sends both an assigned event and an updated event, so a handler for both would double count. We subscribe to updated only.
+- **Assignment can fire twice.** Atlassian's reference says assigning an issue also sends an updated event, while a community thread reports updated events for assignments stopped once an app dropped the assigned subscription. To be safe we subscribe to both, and treat two reassignment events of one user on one issue within 60 seconds as one, because the two deliveries may carry slightly different times. Each reassignment logs its source event, so the live logs show which one actually arrives.
+- **Compare identities, do not store them.** To tell a handoff from taking a ticket yourself, the handler compares the new assignee's account ID with the actor's, then keeps only "reassigned" or "unassigned". Storing the other person's ID would be personal data about someone who never opted in.
 - **A comment event also fires when a comment is edited.**
 - **Comments are not plain text.** The body is Atlassian Document Format, a tree of nodes, so we collect its text nodes.
 - **Confluence events do not reach Jira.** We checked on the demo site: a Confluence page update was delivered only to the Confluence installation, and the Jira comment only to the Jira installation. Triggers and storage are both separate for each product, so a Confluence trigger could not write to the store the Jira panel reads, or check the consent record. Page edits are read from Confluence's version history when an inference runs instead.

@@ -310,9 +310,9 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - Add the `inProgressChildCount` feature and the `IntentDefinition` gated on at least one In Progress child and lowered by child comments, with add-comment actions on up to 3 In Progress children naming the most recently edited page
     - Check that the seeded demo still reads as an epic split
     - _Requirements: 19.2, 19.6, 17.2_
-  - [ ]* 13.3 Add the silent-handoff intent
-    - Capture assignee changes as `issue_assigned` events, deduplicating across the assigned and updated triggers by issue and timestamp, then add the `IntentDefinition` and its checklist comment action
-    - _Requirements: 19.3, 2.4, 17.2_
+  - [x]* 13.3 Add the silent-handoff intent
+    - Capture reassignments as `issue_assigned` events without account IDs, subscribing to the assigned trigger and deduplicating it against the updated trigger within 60 seconds, then add the `silentHandoffCount` feature, the `IntentDefinition` and its handoff-note comment action
+    - _Requirements: 19.3, 2.6, 2.7, 2.8, 17.2_
   - [ ]* 13.4 Add the reopen-ping-pong intent
     - Count backward status transitions from the changelog of up to 10 children in the Snapshot Reader, then add the `IntentDefinition` and its comment action
     - _Requirements: 19.4, 17.2_

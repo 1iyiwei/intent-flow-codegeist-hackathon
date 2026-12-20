@@ -6,12 +6,13 @@ An Atlassian Forge app for [Codegeist 2026](https://codegeist2026.devpost.com/) 
 
 ## What it does
 
-Intent Flow looks at a user's recent Jira and Confluence activity on one epic, reads the current status of the epic's child issues, and applies scoring rules to decide between four intents:
+Intent Flow looks at a user's recent Jira and Confluence activity on one epic, reads the current status of the epic's child issues, and applies scoring rules to decide between five intents:
 
 - **Preparing to split the epic**, for example after repeated edits to a linked spec and many comments on child issues.
 - **Sitting on an unacknowledged blocker**, for example when child issues have been In Progress for more than 7 days and the epic has gone quiet.
 - **Work waiting in review**, when child issues have sat in a review status for more than 5 days.
 - **The spec changing under work in progress**, when linked Confluence pages keep changing while child issues are in progress and little is being discussed.
+- **Handing off work without context**, when you reassign an issue to someone else without moving its status or leaving a note.
 
 For each guess it shows the evidence ("Why I think this"), a confidence, and suggested Jira actions that you confirm before anything changes. A Rovo agent reads the same data, including what the comments and page edits say, answers in chat, and can record its own assessment with its reasoning. The app checks that assessment against the recorded events before showing it next to the rule-based result.
 
@@ -19,7 +20,7 @@ The app calls no external model, declares no external network access, and does n
 
 ## How it works
 
-- **Capture:** Forge triggers record your Jira issue updates, status changes and comments, only after you opt in.
+- **Capture:** Forge triggers record your Jira issue updates, status changes, comments and reassignments, only after you opt in.
 - **Reading at inference time:** the app reads the current status of the epic's child issues, and your recent edits to the Confluence pages linked to the epic or its children, from their version history.
 - **Features:** pure functions turn the events and the child-issue snapshot into numbers, including how long the epic has been quiet.
 - **Inference:** a registry of intents, each with a score, an evidence rule and an action rule. Adding an intent adds one registry entry.
