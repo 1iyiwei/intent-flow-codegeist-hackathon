@@ -78,6 +78,7 @@ describe('feature extraction properties', () => {
       const usable = snapshot.errored ? [] : snapshot.children;
       expect(f.inProgressOver7dCount).toBe(usable.filter((c) => c.inProgressOver7d).length);
       expect(f.inReviewOver5dCount).toBe(usable.filter((c) => c.inReviewOver5d).length);
+      expect(f.inProgressChildCount).toBe(usable.filter((c) => c.statusCategory === 'indeterminate' && !/review/i.test(c.statusName)).length);
       expect(f.snapshotAvailable).toBe(!snapshot.errored);
 
       // Same inputs, same output.

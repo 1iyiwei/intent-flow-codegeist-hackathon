@@ -1,5 +1,7 @@
 import type { EvidenceItem, Finding, JiraSnapshot, SuggestedAction, WindowFeatures, ActivityEvent } from '../types';
 import { epicSplitIntent } from './epicSplit';
+import { reviewLimboIntent } from './reviewLimbo';
+import { specDriftIntent } from './specDrift';
 import { unacknowledgedBlockerIntent } from './unacknowledgedBlocker';
 
 /**
@@ -20,11 +22,13 @@ export interface IntentDefinition {
     features: WindowFeatures;
     relatedTitles: string[];
     snapshot: JiraSnapshot;
+    /** The event window, oldest first, for actions that name what happened. */
+    window: ActivityEvent[];
   }): SuggestedAction[];
 }
 
 /** The order matters: when two intents tie, the earlier one wins (Requirement 5.2). */
-export const INTENT_REGISTRY: IntentDefinition[] = [epicSplitIntent, unacknowledgedBlockerIntent];
+export const INTENT_REGISTRY: IntentDefinition[] = [epicSplitIntent, unacknowledgedBlockerIntent, reviewLimboIntent, specDriftIntent];
 
 export function selectIntent(
   registry: IntentDefinition[],

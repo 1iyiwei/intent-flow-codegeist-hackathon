@@ -91,5 +91,6 @@ export const featuresArb: fc.Arbitrary<WindowFeatures> = fc.record({
   idleMs: fc.integer({ min: 0, max: 60 * MS_PER_DAY }),
   inProgressOver7dCount: countArb,
   inReviewOver5dCount: countArb,
+  inProgressChildCount: countArb,
   snapshotAvailable: fc.boolean(),
 });

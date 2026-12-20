@@ -97,6 +97,7 @@ export function extractWindowFeatures(
     idleMs,
     inProgressOver7dCount: children.filter((c) => c.inProgressOver7d).length,
     inReviewOver5dCount: children.filter((c) => c.inReviewOver5d).length,
+    inProgressChildCount: children.filter((c) => c.statusCategory === 'indeterminate' && !REVIEW_STATUS.test(c.statusName)).length,
     snapshotAvailable: !snapshot.errored,
   };
 }

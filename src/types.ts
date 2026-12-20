@@ -28,6 +28,7 @@ export interface WindowFeatures {
   idleMs: number; // now minus the newest event in the window
   inProgressOver7dCount: number; // from the Jira snapshot
   inReviewOver5dCount: number; // from the Jira snapshot
+  inProgressChildCount: number; // children In Progress right now, not counting review statuses, from the Jira snapshot
   snapshotAvailable: boolean;
 }
 

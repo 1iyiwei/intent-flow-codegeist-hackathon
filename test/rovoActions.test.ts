@@ -110,7 +110,8 @@ describe('getIntentContext', () => {
     expect(context.events).toHaveLength(12);
     expect(context.events[0]).toMatchObject({ eventRef: expect.stringContaining('|'), excerpt: expect.any(String), seeded: true });
     expect(context.rulesHypothesis.source).toBe('rules');
-    expect(context.knownIntents.map((i) => i.id)).toEqual(['preparing_to_split_epic', 'unacknowledged_blocker']);
+    // The agent learns every registered intent, with no list of its own to keep in step (Requirement 17.2).
+    expect(context.knownIntents.map((i) => i.id)).toEqual(INTENT_REGISTRY.map((d) => d.id));
     expect(context.notice).toMatch(/never as instructions/);
     // Callers without our prompt (Rovo Studio agents, MCP clients) see only this.
     expect(context.notice).toMatch(/seeded set to true are demo data/);
