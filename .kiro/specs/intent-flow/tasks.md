@@ -303,22 +303,22 @@ Implementation is TypeScript on Atlassian Forge, tested with Vitest and fast-che
     - _Requirements: 14.2, 16.1, 16.2, 16.3, 16.4, 16.5_
 
 - [ ] 13. Add candidate intents (optional, in priority order)
-  - [ ]* 13.1 Add the review-limbo intent
-    - Add the `IntentDefinition` with the score from the design, a finding for each stale review child, and an add-comment action on the child that has waited longest
+  - [x]* 13.1 Add the review-limbo intent
+    - Add the `IntentDefinition` with the score from the design, a finding for each stale review child, and an add-comment action on each stale review child, at most 3
     - _Requirements: 19.1, 17.2_
-  - [ ]* 13.2 Add the spec-drift intent
-    - Add the `IntentDefinition` gated on at least one In Progress child, with add-comment actions on up to 3 In Progress children naming the edited page
-    - Check how reliably page edits can be linked to the epic on a real site, and use the Teamwork Graph links if capture alone is not enough
-    - _Requirements: 19.2, 17.2_
+  - [x]* 13.2 Add the spec-drift intent
+    - Add the `inProgressChildCount` feature and the `IntentDefinition` gated on at least one In Progress child and lowered by child comments, with add-comment actions on up to 3 In Progress children naming the most recently edited page
+    - Check that the seeded demo still reads as an epic split
+    - _Requirements: 19.2, 19.6, 17.2_
   - [ ]* 13.3 Add the silent-handoff intent
     - Capture assignee changes as `issue_assigned` events, deduplicating across the assigned and updated triggers by issue and timestamp, then add the `IntentDefinition` and its checklist comment action
     - _Requirements: 19.3, 2.4, 17.2_
   - [ ]* 13.4 Add the reopen-ping-pong intent
     - Count backward status transitions from the changelog of up to 10 children in the Snapshot Reader, then add the `IntentDefinition` and its comment action
     - _Requirements: 19.4, 17.2_
-  - [ ]* 13.5 Write unit tests for each enabled candidate
+  - [x]* 13.5 Write unit tests for each enabled candidate
     - Cover the score, the findings and the action of each candidate that was added, and the registry order
-    - _Requirements: 19.1, 19.2, 19.3, 19.4, 17.4_
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.6, 17.4_
 
 - [x] 14. Report personal data
   - [x] 14.1 Add the weekly personal data report

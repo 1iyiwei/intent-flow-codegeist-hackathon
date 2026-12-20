@@ -49,6 +49,8 @@ Versions have a major and a minor part. Adding scopes made a **major** version (
 
 **Read more.** [Getting started with Forge](https://developer.atlassian.com/platform/forge/getting-started/) and the [Jira events reference](https://developer.atlassian.com/platform/forge/events-reference/jira/).
 
+**Adding an intent.** Each intent is one entry in `src/intents/registry.ts`: a score, an evidence rule, a findings rule and an action rule. The panel, the Rovo agent and the MCP tool pick it up with no other change, because they read labels and results from the registry. Review limbo and spec drift were added this way. The harder part is the score: a new intent must not take over results that an existing one explains better. Our first spec-drift formula did exactly that, because page edits are also the strongest epic-split signal, and a test that pins the demo's result caught it.
+
 ## Forge storage
 
 **What it is.** The [Key-Value Store](https://developer.atlassian.com/platform/forge/runtime-reference/storage-api-basic/) (`@forge/kvs`) keeps JSON values under string keys: `kvs.set`, `kvs.get`, `kvs.delete`, and `kvs.query()` to list keys by prefix. It needs the `storage:app` scope.

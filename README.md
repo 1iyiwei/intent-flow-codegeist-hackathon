@@ -2,14 +2,16 @@
 
 An Atlassian Forge app for [Codegeist 2026](https://codegeist2026.devpost.com/) that guesses what a Jira user is implicitly trying to do on an epic, shows why, and offers one-click next steps.
 
-**Status:** working on a Forge demo site. Opt-in, activity capture, both intents, the panel with one-click apply, the Confluence and Jira readers, and the Rovo agent have all been tested live. The Rovo agent's read action is also exposed as an MCP tool (Rovo MCP is Preview). Not built: the Teamwork Graph reader. The plan and its progress are in [`.kiro/specs/intent-flow`](./.kiro/specs/intent-flow), and the submission text is in [`docs/submission.md`](./docs/submission.md).
+**Status:** working on a Forge demo site. Opt-in, activity capture, the two original intents, the panel with one-click apply, the Confluence and Jira readers, and the Rovo agent have all been tested live. The Rovo agent's read action is also exposed as an MCP tool (Rovo MCP is Preview). Not built: the Teamwork Graph reader. The plan and its progress are in [`.kiro/specs/intent-flow`](./.kiro/specs/intent-flow), and the submission text is in [`docs/submission.md`](./docs/submission.md).
 
 ## What it does
 
-Intent Flow looks at a user's recent Jira and Confluence activity on one epic, reads the current status of the epic's child issues, and applies scoring rules to decide between two intents:
+Intent Flow looks at a user's recent Jira and Confluence activity on one epic, reads the current status of the epic's child issues, and applies scoring rules to decide between four intents:
 
 - **Preparing to split the epic**, for example after repeated edits to a linked spec and many comments on child issues.
 - **Sitting on an unacknowledged blocker**, for example when child issues have been In Progress for more than 7 days and the epic has gone quiet.
+- **Work waiting in review**, when child issues have sat in a review status for more than 5 days.
+- **The spec changing under work in progress**, when linked Confluence pages keep changing while child issues are in progress and little is being discussed.
 
 For each guess it shows the evidence ("Why I think this"), a confidence, and suggested Jira actions that you confirm before anything changes. A Rovo agent reads the same data, including what the comments and page edits say, answers in chat, and can record its own assessment with its reasoning. The app checks that assessment against the recorded events before showing it next to the rule-based result.
 
