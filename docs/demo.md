@@ -2,6 +2,9 @@
 
 The video must show opt-in, demo activity, the panel with its evidence, a one-click apply, and a question to the Rovo agent. The times below add up to about 4 minutes 30 seconds.
 
+Demo server under https://one-atlas-o4a8n.atlassian.net/
+
+
 ## Before recording
 
 1. Use a fresh epic with two or three child issues, for example a story, a task and a bug. Applying a suggestion creates real child issues, so do not use an epic you care about.
