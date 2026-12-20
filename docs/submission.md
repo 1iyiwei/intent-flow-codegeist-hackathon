@@ -93,7 +93,7 @@ https://github.com/1iyiwei/intent-flow-codegeist-hackathon
 
 \* Demo video URL
 
-https://youtu.be/NUO-GJn5v3g
+https://youtu.be/ebhV-7Ch6-g
 
 \* Provide a URL to an installation link for the judges and review team to test your application.
 From [here](https://developer.atlassian.com/console/myapps/2bc5ea36-2cf7-4527-a0e7-587677bc2b83/manage/distribution):

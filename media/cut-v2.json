@@ -1,0 +1,8 @@
+
+    {
+      "sources": {"W": "recording-v4.mp4"},
+      "size": [1920, 1200], "fps": 30, "background": "0xf4f4f1",
+      "segments": [
+        {"src": "W", "in": 0, "out": 380, "speed": 1.27}
+      ]
+    }
