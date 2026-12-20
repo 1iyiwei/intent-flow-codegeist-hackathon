@@ -30,13 +30,13 @@ Users often get frustrated or confused, and yet tools such as Jira and Confluenc
 
 #### What it does
 
-**Approach.** Intent Flow reads those signals for you, on one epic, and says what you seem to be trying to do, with the evidence and a concrete next step you can apply in one click. Today it recognizes two intents: preparing to split the epic, and being stuck on an unacknowledged blocker. A Rovo agent reads the same data, including what the comments and page edits actually say, and can give its own view.
+**Approach.** Intent Flow reads those signals for you, on one epic, and says what you seem to be trying to do, with the evidence and a concrete next step you can apply in one click. Today it recognizes five intents: preparing to split the epic, being stuck on an unacknowledged blocker, work waiting in review, the spec changing under work in progress, and handing off work without context. A Rovo agent reads the same data, including what the comments and page edits actually say, and can give its own view.
 
 - **Opt-in first.** Nothing is recorded or read until the user opts in. Opting out deletes their data.
-- **Captures activity** with Forge triggers: issue updates, status changes and comments on the epic and its children.
+- **Captures activity** with Forge triggers: issue updates, status changes, comments and reassignments on the epic and its children. Who an issue was reassigned to is never stored.
 - **Reads what events cannot show**, when it runs: the current status of the child issues (which have gone 7 days in progress, or 5 days in review, without moving), and the user's own recent edits to the Confluence pages linked to the epic or its children.
 - **Explains itself.** The panel on the epic shows the intent, a confidence, and "Why I think this": the events and findings behind the guess. Below 60% it shows only the closest match and no suggestions.
-- **Suggests and applies.** For a split, it proposes child issues. For a blocker, it proposes a status-check comment. A confirmation shows the exact change, and a suggestion can be applied only once.
+- **Suggests and applies.** For a split, it proposes child issues. For a blocker, a status-check comment. For work stuck in review, a note asking who is reviewing it. For a changing spec, a note on the in-progress tickets naming the page. For a silent handoff, a handoff-note checklist. A confirmation shows the exact change, and a suggestion can be applied only once.
 - **A Rovo agent** answers "What am I probably trying to do?" from the same data, says whether it agrees with the rules and why, and can record its own assessment, which the panel shows in its own section.
 - **An MCP tool.** The agent's read action is also exposed through Rovo MCP, so a custom agent built in Rovo Studio, or an outside MCP client, can ask an epic's intent. Only reading is exposed.
 - **Demo activity.** A fresh install has no history, so one button loads clearly labeled demo activity.
@@ -115,7 +115,7 @@ Apps for Software Teams
 
 \* Please explain why you chose the above track.
 
-Our intelligence is based on the Jira and Confluence data often from software development teams: epics, their child issues and status changes, review queues, and the spec pages linked to them. The two intents it recognizes, an epic that is getting too big to deliver as one piece and work that has quietly stalled, are everyday problems for software teams.
+Our intelligence draws on the Jira and Confluence data that software teams use every day: epics, child issues, status changes, review queues, and linked specification pages. It identifies familiar project risks, including epics that have become too large to deliver as a single piece of work, stalled progress, issues that remain in review for several days, specs that change under work already in progress, and tickets handed off without context.
 
 ## Bonus category
 
